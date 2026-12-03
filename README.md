@@ -1,10 +1,10 @@
 # Nova Studio
 
-**Build apps for iPhone, Android, Windows, Linux, Mac and the web, from Windows.**
+**Build apps for iPhone, Android, Windows, Linux, Mac and the web. Runs on Windows, Mac and Linux.**
 
 Nova Studio is a glassy, friendly app studio. Write code or build screens by dragging blocks, see the result live on a phone preview, and turn it into a real app with one click.
 
-**[⬇ Download Nova Studio for Windows](https://github.com/Vakajank-cy/nova-studio/releases/latest)**
+**[⬇ Download Nova Studio](https://github.com/Vakajank-cy/nova-studio/releases/latest)** for Windows, Mac or Linux
 
 ## Features
 
@@ -14,7 +14,7 @@ Nova Studio is a glassy, friendly app studio. Write code or build screens by dra
 - **Preview on your phone**: scan a QR code on the same Wi-Fi. The page updates every time you save.
 - **Builds**
   - Windows `.exe` with your own icon
-  - Linux and Mac apps, made right on Windows
+  - Linux and Mac apps, made on any of the three systems
   - iPhone `.ipa` and Android `.apk`, built for free on GitHub's cloud machines
   - Website ready to upload
 - **Git**: save versions, see what changed, go back in time, upload to GitHub.
@@ -24,9 +24,35 @@ Nova Studio is a glassy, friendly app studio. Write code or build screens by dra
 
 ## Install
 
-1. Download `Nova Studio Setup x.y.z.exe` from [Releases](https://github.com/Vakajank-cy/nova-studio/releases/latest).
-2. Run it. If Windows shows "Windows protected your PC", choose **More info → Run anyway** (the installer is not code-signed yet).
-3. Nova Studio appears on your Desktop and in the Start menu.
+Get the file for your computer from [Releases](https://github.com/Vakajank-cy/nova-studio/releases/latest).
+
+| Computer | File |
+|---|---|
+| Windows 10 / 11 | `Nova.Studio.Setup.x.y.z.exe` |
+| Mac with Apple chip (M1, M2, M3, M4…) | `Nova-Studio-x.y.z-mac-arm64.zip` |
+| Mac with Intel chip | `Nova-Studio-x.y.z-mac-x64.zip` |
+| Ubuntu, Debian, Mint, Zorin, Pop!_OS | `nova-studio_x.y.z_amd64.deb` |
+| Other Linux | `Nova-Studio-x.y.z-linux-x64.tar.gz` |
+
+The **Source code** files on the release page are added by GitHub automatically; you don't need them to use Nova Studio.
+
+### Windows
+1. Run `Nova.Studio.Setup.x.y.z.exe`. If Windows shows "Windows protected your PC", choose **More info → Run anyway** (the installer is not code-signed yet).
+2. Nova Studio appears on your Desktop and in the Start menu.
+
+### Mac (macOS 11 Big Sur or newer)
+1. Unpack the `.zip` and open the **Nova Studio** folder.
+2. Double-click **Install.command** (if macOS blocks it: right-click → Open, or System Settings → Privacy & Security → **Open Anyway**).
+3. Nova Studio is copied to Applications and opens. The app is not signed by Apple, so this script lets your Mac open it. To do it by hand:
+   ```
+   cp -R "Nova Studio.app" /Applications/
+   xattr -cr "/Applications/Nova Studio.app"
+   codesign --force --deep --sign - "/Applications/Nova Studio.app"
+   ```
+
+### Linux
+- **.deb**: double-click it, or run `sudo apt install ./nova-studio_x.y.z_amd64.deb`. Start it from the apps menu or with `nova-studio`.
+- **.tar.gz**: unpack it and run `./install.sh` (no admin rights needed; installs into your home folder).
 
 ### Cloud builds (iPhone and Android)
 
@@ -44,6 +70,7 @@ npm install
 npm start                      # run in development
 npx @electron/packager . "Nova Studio" --platform=win32 --arch=x64 --asar --extra-resource=assets/rcedit-x64.exe --ignore="^/(out|dist|installer\.nsi|assets/rcedit-x64\.exe)" --out=out
 makensis installer.nsi         # makes dist/Nova Studio Setup x.y.z.exe
+bash packaging/build-mac-linux.sh   # Mac .zip (arm64 + x64), Linux .deb and .tar.gz in dist/ (run on Linux or Mac)
 ```
 
 `assets/rcedit-x64.exe` (from [electron/rcedit](https://github.com/electron/rcedit), MIT) is needed to put icons on built `.exe` files.
@@ -59,6 +86,9 @@ Made by **Vakaris Jonas Jankauskas**.
 ## Changes
 
 ### 1.0.1
+- Nova Studio now installs on Mac (Apple chip and Intel) and Linux (.deb and .tar.gz), not just Windows.
+- Mac: app menu (Cmd+C / Cmd+V / Cmd+Q), Mac-style window buttons, finds Homebrew tools, Flutter for Apple chips.
+- Mac and Linux: Stop ends everything a command started; the build target starts on your own system.
 - Phone preview shows a real status bar (time, signal, battery); pages start below it, like Safari and Chrome on a phone. iOS builds match.
 - Dialogs appear at once (they could stay invisible for seconds on some Windows PCs).
 - New in-app question box for delete, unsaved changes, Git restore and publish (the Windows box could leave the keyboard stuck).

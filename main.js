@@ -1,5 +1,5 @@
 // Nova Studio - main process
-const { app, BrowserWindow, ipcMain, dialog, shell, net, clipboard, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, net, clipboard, nativeImage, Menu } = require('electron');
 const TEMPLATES = require('./templates');
 const { buildArchive, appMain } = require('./pack');
 const path = require('path');
@@ -17,9 +17,15 @@ try {
   if (!gpu || process.env.NOVA_NO_GPU) app.disableHardwareAcceleration();
 } catch {}
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
+// Mac and Linux: apps opened from the Finder or a launcher get a short PATH, so git, node and Homebrew tools would not be found.
+if (process.platform !== 'win32') {
+  const extra = ['/opt/homebrew/bin', '/opt/homebrew/sbin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin', '/snap/bin', require('path').join(require('os').homedir(), '.local', 'bin')];
+  const have = (process.env.PATH || '').split(':').filter(Boolean);
+  process.env.PATH = [...have, ...extra.filter((d) => !have.includes(d))].join(':');
+}
 const DEFAULTS = {
   theme: 'Glass', glassMaterial: 'nova', v: 3, accent: '#8EA8FF', glass: 0.07, fontSize: 14, zoom: 1,
-  windowButtons: 'right', showPreview: true, showTerminal: true, autoSave: true, minimap: true, wordWrap: false,
+  windowButtons: process.platform === 'darwin' ? 'left' : 'right', showPreview: true, showTerminal: true, autoSave: true, minimap: true, wordWrap: false,
   device: 'iphone', recent: [], session: null, gpu: true
 };
 
@@ -161,9 +167,18 @@ app.on('second-instance', () => {
   win.show(); win.focus();
 });
 app.whenReady().then(() => {
+  // Mac needs an app menu for Cmd+C / Cmd+V / Cmd+Q to work in text fields. Windows and Linux keep the default.
+  if (process.platform === 'darwin') {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      { role: 'appMenu' }, { role: 'editMenu' },
+      { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
+      { role: 'windowMenu' },
+    ]));
+  }
   server.listen(0, '127.0.0.1', () => { previewPort = server.address().port; createWindow(); });
 });
 app.on('window-all-closed', () => { killAll(); app.quit(); });
+app.on('activate', () => { if (win && !win.isDestroyed()) { win.show(); win.focus(); } }); // Mac: clicking the Dock icon brings the window back
 
 // ---- Run a web project in its own window
 let runWin = null;
@@ -309,7 +324,7 @@ ipcMain.handle('flutter:install', async (e) => {
     send('Looking for the newest Flutter…\n');
     const rel = await (await net.fetch(`https://storage.googleapis.com/flutter_infra_release/releases/releases_${os_}.json`)).json();
     const hash = rel.current_release.stable;
-    const r = rel.releases.find((x) => x.hash === hash && x.channel === 'stable' && (!x.dart_sdk_arch || x.dart_sdk_arch === 'x64'))
+    const r = rel.releases.find((x) => x.hash === hash && x.channel === 'stable' && (!x.dart_sdk_arch || x.dart_sdk_arch === (process.arch === 'arm64' ? 'arm64' : 'x64')))
       || rel.releases.find((x) => x.hash === hash);
     const url = rel.base_url + '/' + r.archive;
     send('Downloading Flutter ' + r.version + ' (about 1 GB, this takes a while)…\n');
@@ -514,7 +529,7 @@ const procs = new Map();
 let nextId = 1;
 ipcMain.handle('proc:run', (e, cmd, cwd) => {
   const id = nextId++;
-  const p = spawn(cmd, { cwd: cwd || os.homedir(), shell: true, env: procEnv(), windowsHide: true });
+  const p = spawn(cmd, { cwd: cwd || os.homedir(), shell: true, env: procEnv(), windowsHide: true, detached: process.platform !== 'win32' }); // own process group on Mac/Linux so Stop ends everything it started
   procs.set(id, p);
   const send = (kind, data) => win && !win.isDestroyed() && win.webContents.send('proc:data', { id, kind, data: String(data) });
   p.stdout.on('data', (d) => send('out', d));
@@ -532,7 +547,7 @@ ipcMain.handle('proc:input', (e, id, text) => { const p = procs.get(id); if (p) 
 function killAll() { for (const p of procs.values()) { try { treeKill(p); } catch {} } }
 function treeKill(p) {
   if (process.platform === 'win32') spawn('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true });
-  else p.kill('SIGTERM');
+  else { try { process.kill(-p.pid, 'SIGTERM'); } catch { try { p.kill('SIGTERM'); } catch {} } }
 }
 ipcMain.handle('proc:kill', (e, id) => { const p = procs.get(id); if (p) treeKill(p); });
 

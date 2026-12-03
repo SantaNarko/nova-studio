@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Nova Studio
+Comment=Build apps for iPhone, Android, Windows, Linux, Mac and the web
+Exec=/opt/nova-studio/nova-studio %U
+Icon=nova-studio
+Terminal=false
+Type=Application
+Categories=Development;IDE;
+StartupWMClass=Nova Studio

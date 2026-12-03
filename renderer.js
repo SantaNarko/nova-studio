@@ -1246,6 +1246,7 @@ function setupCodeHelpers() {
 // ---------------- start
 (async () => {
   settings = await api.settings.get();
+  target = { darwin: 'mac', linux: 'linux' }[settings.platform] || 'exe'; // start on the computer's own system
   hydrateIcons();
   applySettings();
   renderTargets(); renderDevices(); renderCreate(); renderRecent(); renderTabs(); updateWelcome();
