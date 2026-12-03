@@ -3,7 +3,7 @@ Unicode true
 !include "MUI2.nsh"
 
 !define APPNAME "Nova Studio"
-!define VERSION "1.0.1"
+!define VERSION "1.0.2"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\NovaStudio"
 
 Name "${APPNAME}"

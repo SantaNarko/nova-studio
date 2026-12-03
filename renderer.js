@@ -746,6 +746,7 @@ function commands() {
   return [
     { label: 'Run', key: 'F5', icon: 'play', run: doRun },
     { label: 'Build ' + TARGETS.find((t) => t.id === target).out, key: 'Ctrl+Shift+B', icon: 'hammer', run: doBuild },
+    { label: 'Check for updates', icon: 'cloud', run: () => checkForUpdates(true) },
     ...TARGETS.map((t) => ({ label: 'Target: ' + t.label, icon: 'hammer', run: () => { target = t.id; renderTargets(); } })),
     { label: 'New file', key: 'Ctrl+N', icon: 'filePlus', run: () => newFile() },
     { label: 'New folder', icon: 'folderPlus', run: () => newFolder() },
@@ -858,6 +859,7 @@ function openSettings() {
   $('#setZoom').value = settings.zoom || 1;
   $('#setFont').value = settings.fontSize;
   $('#setWinBtns').value = settings.windowButtons;
+  $('#setUpdates').checked = settings.updateCheck !== false;
   $('#setPreview').checked = settings.showPreview;
   $('#setTerminal').checked = settings.showTerminal;
   $('#setAutoSave').checked = settings.autoSave;
@@ -885,6 +887,7 @@ $('#setGlass').oninput = (e) => saveSettings({ glass: Number(e.target.value) });
 $('#setZoom').onchange = (e) => saveSettings({ zoom: Number(e.target.value) });
 $('#setFont').oninput = (e) => saveSettings({ fontSize: Number(e.target.value) });
 $('#setWinBtns').onchange = (e) => saveSettings({ windowButtons: e.target.value });
+$('#setUpdates').onchange = (e) => saveSettings({ updateCheck: e.target.checked });
 $('#setPreview').onchange = (e) => { saveSettings({ showPreview: e.target.checked }); refreshPreview(); };
 $('#setTerminal').onchange = (e) => saveSettings({ showTerminal: e.target.checked });
 $('#setAutoSave').onchange = (e) => saveSettings({ autoSave: e.target.checked });
@@ -1029,6 +1032,15 @@ async function cloudBuild(targets) {
   toast(r.partial ? 'Part of the cloud build is ready.' : 'Cloud build ready!', 'ok', { label: 'Show', run: () => api.fs.reveal(r.files[0] || r.dir) });
 }
 
+
+// ---------------- updates
+async function checkForUpdates(manual) {
+  const r = await api.checkUpdate();
+  if (settings) saveSettings({ lastUpdateCheck: Date.now() });
+  if (r.error) { if (manual) toast('Could not check for updates: ' + r.error, 'err'); return; }
+  if (r.newer) toast('Nova Studio ' + r.latest + ' is available (you have ' + r.current + ').', 'info', { label: 'Download', run: () => api.openExternal(r.url) }, 12000);
+  else if (manual) toast('You have the newest Nova Studio (' + r.current + ').', 'ok');
+}
 // ---------------- app settings (nova.app.json)
 function suggestId(name) { const n = (name || 'app').toLowerCase().replace(/[^a-z0-9]/g, '') || 'app'; return 'com.novastudio.' + (/^[a-z]/.test(n) ? n : 'app' + n); }
 async function getAppCfg() {
@@ -1089,9 +1101,10 @@ async function openPublish() {
   const st = await refreshGh();
   if (!st.connected && !(await openGhModal())) return;
   const cfg = await getAppCfg();
-  $('#pubRepo').value = cfg.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-app';
-  $('#pubDesc').value = cfg.name + ' - made with Nova Studio';
-  $('#pubPublic').checked = true;
+  const mem = (settings.publishMemory || {})[project.dir]; // what was used last time for this project
+  $('#pubRepo').value = (mem && mem.repo) || cfg.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-app';
+  $('#pubDesc').value = (mem && mem.description) || cfg.name + ' - made with Nova Studio';
+  $('#pubPublic').checked = mem ? !!mem.isPublic : true;
   $('#pubRel').checked = true;
   $('#pubTag').value = 'v' + (cfg.version || '1.0.0');
   $('#pubTitle').value = cfg.name + ' ' + (cfg.version || '1.0.0');
@@ -1113,7 +1126,9 @@ $('#pubPick').onclick = async () => {
 $('#pubGo').onclick = async () => {
   const repo = $('#pubRepo').value.trim();
   if (!/^[\w.-]{1,90}$/.test(repo)) return ($('#pubMsg').textContent = 'Use letters, numbers, - and _ in the name.');
-  if ($('#pubPublic').checked && !(await askYes('Make "' + repo + '" public?', 'Anyone on the internet will be able to see the code and download the files.', 'Make public'))) return;
+  const mem = (settings.publishMemory || {})[project.dir];
+  const alreadyPublic = mem && mem.repo === repo && mem.isPublic;
+  if ($('#pubPublic').checked && !alreadyPublic && !(await askYes('Make "' + repo + '" public?', 'Anyone on the internet will be able to see the code and download the files.', 'Make public'))) return;
   $('#pubModal').hidden = true;
   showTerminal();
   term('☁ Publishing to GitHub…\n', 'cmd');
@@ -1125,6 +1140,7 @@ $('#pubGo').onclick = async () => {
   });
   if (r.error) { term('✗ ' + r.error + '\n\n', 'err'); setStatus('Publish failed', 'error'); return toast('Publish failed: ' + r.error, 'err'); }
   term('✓ Published: ' + (r.release || r.url) + '\n\n', 'ok');
+  saveSettings({ publishMemory: { ...(settings.publishMemory || {}), [project.dir]: { repo, description: $('#pubDesc').value.trim(), isPublic: $('#pubPublic').checked } } });
   setStatus('Published');
   toast('Published to GitHub!', 'ok', { label: 'Open', run: () => api.openExternal(r.release || r.url) });
 };
@@ -1276,6 +1292,7 @@ function setupCodeHelpers() {
     else renderTree();
   });
   checkTools();
+  if (settings.updateCheck !== false && Date.now() - (settings.lastUpdateCheck || 0) > 20 * 3600 * 1000) setTimeout(() => checkForUpdates(false), 4000);
   refreshGh();
 })();
 

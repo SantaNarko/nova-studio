@@ -26,7 +26,7 @@ if (process.platform !== 'win32') {
 const DEFAULTS = {
   theme: 'Glass', glassMaterial: 'nova', v: 3, accent: '#8EA8FF', glass: 0.07, fontSize: 14, zoom: 1,
   windowButtons: process.platform === 'darwin' ? 'left' : 'right', showPreview: true, showTerminal: true, autoSave: true, minimap: true, wordWrap: false,
-  device: 'iphone', recent: [], session: null, gpu: true
+  device: 'iphone', recent: [], session: null, gpu: true, updateCheck: true, lastUpdateCheck: 0, publishMemory: {}
 };
 
 function loadSettings() {
@@ -475,6 +475,24 @@ ipcMain.handle('fs:search', (e, root, query, opts = {}) => {
   return results;
 });
 ipcMain.on('win:zoom', (e, z) => win.webContents.setZoomFactor(z));
+// Is there a newer Nova Studio on GitHub? (only reads the public release list)
+const RELEASES = 'https://github.com/Vakajank-cy/nova-studio/releases/latest';
+function newerThan(a, b) {
+  const pa = String(a).replace(/^v/, '').split('.').map(Number), pb = String(b).replace(/^v/, '').split('.').map(Number);
+  for (let i = 0; i < 3; i++) { if ((pa[i] || 0) > (pb[i] || 0)) return true; if ((pa[i] || 0) < (pb[i] || 0)) return false; }
+  return false;
+}
+ipcMain.handle('app:checkUpdate', async () => {
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
+    const r = await net.fetch('https://api.github.com/repos/Vakajank-cy/nova-studio/releases/latest', { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Nova-Studio' }, signal: ctl.signal });
+    clearTimeout(t);
+    if (!r.ok) return { error: 'HTTP ' + r.status };
+    const j = await r.json();
+    const latest = String(j.tag_name || '').replace(/^v/, '');
+    return { current: app.getVersion(), latest, newer: newerThan(latest, app.getVersion()), url: j.html_url || RELEASES };
+  } catch (err) { return { error: err.message }; }
+});
 ipcMain.on('app:restart', () => { app.relaunch(); app.exit(0); });
 
 // ---- Git (runs the real git program; arguments are passed as a list, never through a shell)

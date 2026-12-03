@@ -88,6 +88,11 @@ Made by **Vakaris Jonas Jankauskas**.
 
 ## Changes
 
+### 1.0.2
+- Nova Studio tells you when a new version is out (Settings → Updates, or **Check for updates** in Ctrl+Shift+P).
+- Publish to GitHub remembers the repository, description and public setting for each project.
+- Mac installers for older Intel Macs (macOS 10.13 High Sierra to 10.15).
+
 ### 1.0.1
 - Nova Studio now installs on Mac (.dmg for Apple chip, Intel, and older Intel Macs from macOS 10.13 High Sierra) and Linux (.AppImage and .deb), not just Windows.
 - Mac: app menu (Cmd+C / Cmd+V / Cmd+Q), Mac-style window buttons, finds Homebrew tools, Flutter for Apple chips.
