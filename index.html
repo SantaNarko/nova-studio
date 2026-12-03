@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nova Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-glass">
+<div id="orbs" aria-hidden="true"><span class="orb a"></span><span class="orb b"></span><span class="orb c"></span></div>
+
+<div id="app">
+  <!-- ===== Title bar ===== -->
+  <header id="titlebar">
+    <div class="winbtns" id="winbtnsLeft"></div>
+    <div class="brand" data-icon="logo"><span>Nova Studio</span></div>
+    <div class="tb-group nodrag">
+      <button class="btn primary" id="runBtn" title="Run (F5)"><i data-icon="play"></i><span>Run</span></button>
+      <button class="btn" id="buildBtn" title="Build (Ctrl+Shift+B)"><i data-icon="hammer"></i><span id="buildLabel">Build</span></button>
+      <button class="btn icon-btn" id="appSetBtn" title="App name, version and icon" aria-label="App settings"><i data-icon="appset"></i></button>
+    </div>
+    <div class="seg nodrag" id="targets" role="group" aria-label="Build target"></div>
+    <div class="spacer"></div>
+    <button class="cmdbar nodrag" id="cmdBar" title="Search files and commands (Ctrl+P)">
+      <i data-icon="search"></i><span id="cmdBarText">Search files and commands</span><kbd>Ctrl P</kbd>
+    </button>
+    <div class="spacer"></div>
+    <div class="status" id="status"><span class="dot"></span><span id="statusText">Ready</span></div>
+    <div class="winbtns" id="winbtnsRight"></div>
+  </header>
+
+  <div id="body">
+    <!-- ===== Activity bar ===== -->
+    <nav id="activity" aria-label="Views">
+      <button class="act on" data-view="explorer" title="Files (Ctrl+Shift+E)" aria-label="Files"><i data-icon="files"></i></button>
+      <button class="act" data-view="search" title="Search (Ctrl+Shift+F)" aria-label="Search"><i data-icon="search"></i></button>
+      <button class="act" data-view="git" title="Git: save versions (Ctrl+Shift+G)" aria-label="Git"><i data-icon="git"></i><span class="badge" id="gitBadge" hidden></span></button>
+      <button class="act" data-view="create" title="New project" aria-label="New project"><i data-icon="sparkle"></i></button>
+      <div class="spacer"></div>
+      <button class="act" id="themeQuick" title="Change theme" aria-label="Change theme"><i data-icon="moon"></i></button>
+      <button class="act" id="settingsBtn" title="Settings (Ctrl+,)" aria-label="Settings"><i data-icon="gear"></i></button>
+    </nav>
+
+    <!-- ===== Sidebar ===== -->
+    <aside id="sidebar">
+      <section class="view on" id="view-explorer">
+        <div class="side-head">
+          <span id="projName">No project</span>
+          <div class="side-actions">
+            <button class="icon sm" id="newFileBtn" title="New file (Ctrl+N)" aria-label="New file"><i data-icon="filePlus"></i></button>
+            <button class="icon sm" id="newFolderBtn" title="New folder" aria-label="New folder"><i data-icon="folderPlus"></i></button>
+            <button class="icon sm" id="refreshBtn" title="Refresh" aria-label="Refresh"><i data-icon="refresh"></i></button>
+            <button class="icon sm" id="collapseBtn" title="Collapse all" aria-label="Collapse all"><i data-icon="collapse"></i></button>
+          </div>
+        </div>
+        <div id="tree" tabindex="0"></div>
+        <div class="card" id="toolCard">
+          <div class="card-title">Tools</div>
+          <div id="toolInfo" class="muted small">Checking…</div>
+        </div>
+      </section>
+
+      <section class="view" id="view-search">
+        <div class="side-head"><span>Search</span></div>
+        <div class="search-box">
+          <input id="searchIn" spellcheck="false" placeholder="Search in project" aria-label="Search in project">
+          <button class="toggle" id="searchCase" title="Match case" aria-pressed="false">Aa</button>
+          <button class="toggle" id="searchRegex" title="Regular expression" aria-pressed="false">.*</button>
+        </div>
+        <div id="searchInfo" class="muted small"></div>
+        <div id="searchResults"></div>
+      </section>
+
+      <section class="view" id="view-git">
+        <div class="side-head"><span>Git</span>
+          <div class="side-actions">
+            <button class="icon sm" id="gitRefresh" title="Refresh" aria-label="Refresh"><i data-icon="refresh"></i></button>
+          </div>
+        </div>
+        <div id="gitBody"></div>
+      </section>
+
+      <section class="view" id="view-create">
+        <div class="side-head"><span>New project</span></div>
+        <div id="createList" class="create-list"></div>
+      </section>
+    </aside>
+    <div class="resizer v" id="sideResizer" aria-hidden="true"></div>
+
+    <!-- ===== Center ===== -->
+    <section id="center">
+      <div id="tabs"></div>
+      <div id="editorWrap">
+        <div id="editor"></div>
+        <div id="imageView" hidden><img id="imageImg" alt=""><div class="muted small" id="imageInfo"></div></div>
+        <div id="designer" hidden></div>
+        <div id="welcome">
+          <div class="hero-logo" data-icon="logoBig"></div>
+          <h1>Welcome to Nova Studio</h1>
+          <p class="muted">Build apps for iPhone, Android, Windows, Linux, Mac and the web.</p>
+          <div class="welcome-grid" id="welcomeGrid"></div>
+          <div class="recent-wrap">
+            <div class="muted small label-up">Recent</div>
+            <div id="recent"></div>
+          </div>
+          <div class="shortcuts muted small">
+            <span><kbd>Ctrl P</kbd> open file</span><span><kbd>Ctrl Shift P</kbd> commands</span><span><kbd>F5</kbd> run</span><span><kbd>Ctrl Shift B</kbd> build</span>
+          </div>
+        </div>
+      </div>
+      <div class="resizer h" id="panelResizer" aria-hidden="true"></div>
+      <div id="terminal">
+        <div class="term-head">
+          <span class="term-title"><i data-icon="terminal"></i> TERMINAL</span>
+          <div class="spacer"></div>
+          <button class="icon sm" id="termStop" title="Stop" aria-label="Stop"><i data-icon="stop"></i></button>
+          <button class="icon sm" id="termClear" title="Clear" aria-label="Clear"><i data-icon="trash"></i></button>
+          <button class="icon sm" id="termHide" title="Hide (Ctrl+`)" aria-label="Hide terminal"><i data-icon="chevronDown"></i></button>
+        </div>
+        <pre id="termOut"></pre>
+        <div class="term-input"><span id="termPrompt">$</span><input id="termIn" spellcheck="false" placeholder="Type a command and press Enter" aria-label="Terminal command"></div>
+      </div>
+    </section>
+
+    <!-- ===== Preview ===== -->
+    <div class="resizer v" id="prevResizer" aria-hidden="true"></div>
+    <aside id="preview">
+      <div class="prev-head">
+        <div class="seg small" id="devices" role="group" aria-label="Preview device"></div>
+        <div class="spacer"></div>
+        <button class="icon sm" id="prevPhone" title="Preview on your phone (Wi-Fi)" aria-label="Preview on your phone"><i data-icon="qr"></i></button>
+        <button class="icon sm" id="prevInspect" title="Inspect: click something in the preview to find its code" aria-label="Inspect" aria-pressed="false"><i data-icon="cursor"></i></button>
+        <button class="icon sm" id="prevReload" title="Reload" aria-label="Reload preview"><i data-icon="refresh"></i></button>
+        <button class="icon sm" id="prevPop" title="Open in its own window" aria-label="Open in window"><i data-icon="external"></i></button>
+      </div>
+      <div id="stage">
+        <div id="device" class="dev-iphone">
+          <div class="dev-top"></div>
+          <div id="screen"><iframe id="prevFrame" title="Preview" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock"></iframe></div>
+          <div id="prevEmpty" class="muted small"><i data-icon="eye"></i><span>Open an .html file to see it here.<br>Flutter apps open in their own window when you press Run.</span></div>
+        </div>
+      </div>
+      <div class="muted small prev-foot" id="prevInfo"></div>
+    </aside>
+  </div>
+
+  <!-- ===== Status bar ===== -->
+  <footer id="statusbar">
+    <span id="sbProject"><i data-icon="folder"></i><span>No project</span></span>
+    <span id="sbTarget"></span>
+    <div class="spacer"></div>
+    <span id="sbPos"></span>
+    <span id="sbLang"></span>
+    <span>UTF-8</span>
+    <button id="sbGit" class="sb-btn" title="Git"></button>
+    <button id="sbCloud" class="sb-btn" title="GitHub cloud builds"></button>
+    <button id="sbSave" class="sb-btn" title="Auto save"></button>
+    <span id="sbVersion"></span>
+  </footer>
+</div>
+
+<!-- ===== Overlays ===== -->
+<div id="palette" class="overlay" hidden>
+  <div class="pal-box" role="dialog" aria-label="Command palette">
+    <input id="palIn" spellcheck="false" aria-label="Search">
+    <div id="palList" role="listbox"></div>
+  </div>
+</div>
+
+<div id="ctxMenu" hidden></div>
+<div id="toasts" aria-live="polite"></div>
+
+<div class="modal" id="settingsModal" hidden>
+  <div class="dialog wide" role="dialog" aria-label="Settings">
+    <div class="dlg-head"><h2>Customize Nova Studio</h2><button class="icon sm" id="settingsClose" aria-label="Close"><i data-icon="x"></i></button></div>
+    <div class="settings-grid">
+      <div class="set-col">
+        <h3>Look</h3>
+        <div class="label">Theme</div>
+        <div class="seg" id="setTheme"></div>
+        <div class="label">Accent colour</div>
+        <div class="swatches" id="swatches"></div>
+        <label>Glass type
+          <select id="setMaterial"><option value="nova">Nova glow (works everywhere)</option><option value="acrylic">Windows acrylic (see-through, experimental)</option><option value="mica">Windows mica (experimental)</option></select>
+        </label>
+        <label>Glass strength <input type="range" id="setGlass" min="0.02" max="0.35" step="0.01"></label>
+        <label>Interface size <input type="range" id="setZoom" min="0.8" max="1.3" step="0.05"></label>
+        <p class="muted small" id="glassNote"></p>
+      </div>
+      <div class="set-col">
+        <h3>Editor</h3>
+        <label>Font size <input type="range" id="setFont" min="11" max="24" step="1"></label>
+        <label class="check"><input type="checkbox" id="setAutoSave"> Auto save (live preview while typing)</label>
+        <label class="check"><input type="checkbox" id="setMinimap"> Show minimap</label>
+        <label class="check"><input type="checkbox" id="setWrap"> Wrap long lines</label>
+        <h3>Layout</h3>
+        <label>Window buttons
+          <select id="setWinBtns"><option value="right">Right (Windows)</option><option value="left">Left (Mac)</option></select>
+        </label>
+        <label class="check"><input type="checkbox" id="setPreview"> Show live preview</label>
+        <label class="check"><input type="checkbox" id="setTerminal"> Show terminal</label>
+        <h3>Performance</h3>
+        <label class="check"><input type="checkbox" id="setGpu"> Use graphics card (GPU)</label>
+        <p class="muted small">Turn this off if the background goes black when the window is maximized. Needs a restart.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="ghModal" hidden>
+  <div class="dialog" role="dialog" aria-label="Connect GitHub" style="width:520px">
+    <div class="dlg-head"><h2>Cloud builds with GitHub</h2><button class="icon sm" id="ghClose" aria-label="Close"><i data-icon="x"></i></button></div>
+    <p class="muted" style="margin:0">iPhone (.ipa) and Android (.apk) apps are built on free GitHub machines. Nova Studio needs a GitHub token once.</p>
+    <ol class="steps">
+      <li>Press <b>Open GitHub</b>. Sign in if asked.</li>
+      <li>Keep the ticks for <b>repo</b> and <b>workflow</b>, set Expiration as you like, then press <b>Generate token</b>.</li>
+      <li>Copy the token (starts with <code>ghp_</code>) and paste it below.</li>
+    </ol>
+    <button class="btn" id="ghOpen"><i data-icon="external"></i>Open GitHub</button>
+    <input id="ghToken" type="password" spellcheck="false" placeholder="Paste your token here" aria-label="GitHub token" autocomplete="off">
+    <p class="muted small" style="margin:0">The token is kept encrypted on this computer only. Nova Studio makes a private repository for each app it builds.</p>
+    <div class="row-end"><span class="muted small" id="ghMsg" style="margin-right:auto;align-self:center"></span><button class="btn primary" id="ghSave">Connect</button></div>
+  </div>
+</div>
+
+<div class="modal" id="pubModal" hidden>
+  <div class="dialog" role="dialog" aria-label="Publish to GitHub" style="width:520px">
+    <div class="dlg-head"><h2>Publish to GitHub</h2><button class="icon sm" id="pubClose" aria-label="Close"><i data-icon="x"></i></button></div>
+    <label class="dz-field"><span>Repository name</span><input id="pubRepo" spellcheck="false"></label>
+    <label class="dz-field"><span>Description</span><input id="pubDesc" spellcheck="false"></label>
+    <label class="check"><input type="checkbox" id="pubPublic"> Public (anyone can see and download it)</label>
+    <label class="check"><input type="checkbox" id="pubRel"> Also make a release (a version people can download)</label>
+    <div id="pubRelBox" style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;gap:10px"><label class="dz-field" style="flex:1"><span>Version</span><input id="pubTag" spellcheck="false" placeholder="v1.0.0"></label><label class="dz-field" style="flex:2"><span>Title</span><input id="pubTitle" spellcheck="false"></label></div>
+      <label class="dz-field"><span>What's new</span><textarea id="pubNotes" style="height:80px;padding:8px 10px"></textarea></label>
+      <div style="display:flex;align-items:center;gap:10px"><button class="btn" id="pubPick"><i data-icon="files"></i>Add files…</button><span class="muted small" id="pubFiles">No files yet (for example your .exe, .apk or .ipa)</span></div>
+    </div>
+    <div class="row-end"><span class="muted small" id="pubMsg" style="margin-right:auto;align-self:center"></span><button class="btn" id="pubCancel">Cancel</button><button class="btn primary" id="pubGo"><i data-icon="cloud"></i>Publish</button></div>
+  </div>
+</div>
+
+<div class="modal" id="appModal" hidden>
+  <div class="dialog" role="dialog" aria-label="App settings" style="width:480px">
+    <div class="dlg-head"><h2>App settings</h2><button class="icon sm" id="appClose" aria-label="Close"><i data-icon="x"></i></button></div>
+    <p class="muted small" style="margin:0">Used when you build the app for iPhone, Android, Windows, Linux and Mac.</p>
+    <div style="display:flex;gap:16px;align-items:center">
+      <button class="app-icon" id="appIconBtn" title="Choose icon" aria-label="Choose icon"><img id="appIconImg" alt=""><span id="appIconPh">Icon</span></button>
+      <div style="display:flex;flex-direction:column;gap:6px;flex:1">
+        <button class="btn" id="appIconPick"><i data-icon="image"></i>Choose icon…</button>
+        <span class="muted small">Square PNG, 512×512 or bigger.</span>
+      </div>
+    </div>
+    <label class="dz-field"><span>App name</span><input id="appName" spellcheck="false"></label>
+    <label class="dz-field"><span>App ID (like a web address backwards, e.g. com.vakaris.myapp)</span><input id="appId" spellcheck="false"></label>
+    <label class="dz-field"><span>Version</span><input id="appVersion" spellcheck="false" placeholder="1.0.0"></label>
+    <div class="row-end"><span class="muted small" id="appMsg" style="margin-right:auto;align-self:center"></span><button class="btn" id="appCancel">Cancel</button><button class="btn primary" id="appSave">Save</button></div>
+  </div>
+</div>
+
+<div class="modal" id="phoneModal" hidden>
+  <div class="dialog" role="dialog" aria-label="Preview on your phone" style="width:440px;align-items:center;text-align:center">
+    <div class="dlg-head" style="align-self:stretch"><h2>Preview on your phone</h2><button class="icon sm" id="phoneClose" aria-label="Close"><i data-icon="x"></i></button></div>
+    <p class="muted" style="margin:0">Scan with your phone camera. The page updates on the phone every time you save.</p>
+    <img id="phoneQr" alt="QR code with the preview address" style="width:240px;height:240px;border-radius:14px;background:#fff">
+    <code id="phoneUrl" style="user-select:text;font-size:13px"></code>
+    <p class="muted small" style="margin:0">Phone and computer must be on the same Wi-Fi. If Windows asks about network access for Nova Studio, choose <b>Allow</b> (private networks).<br>Anyone on this Wi-Fi can see your project while this is on.</p>
+    <div class="row-end" style="align-self:stretch"><button class="btn" id="phoneCopy"><i data-icon="copy"></i>Copy address</button><button class="btn primary" id="phoneStop">Stop sharing</button></div>
+  </div>
+</div>
+
+<div class="modal" id="diffModal" hidden>
+  <div class="dialog" role="dialog" aria-label="Changes" style="width:min(1100px,94vw);height:80vh">
+    <div class="dlg-head"><h2 id="diffTitle">Changes</h2><button class="icon sm" id="diffClose" aria-label="Close"><i data-icon="x"></i></button></div>
+    <div class="muted small">Left: last saved version in Git · Right: now</div>
+    <div id="diffEditor" style="flex:1;min-height:0;border-radius:10px;overflow:hidden;border:1px solid var(--border)"></div>
+  </div>
+</div>
+
+<div class="modal" id="nameModal" hidden>
+  <div class="dialog" role="dialog" aria-label="Name">
+    <h2 id="nameTitle">New project</h2>
+    <input id="nameIn" spellcheck="false" aria-label="Name">
+    <p class="muted small" id="nameHint"></p>
+    <div class="row-end"><button class="btn" id="nameCancel">Cancel</button><button class="btn primary" id="nameOk">Create</button></div>
+  </div>
+</div>
+
+<script>
+  window.MonacoEnvironment = { getWorkerUrl: () => 'node_modules/monaco-editor/min/vs/base/worker/workerMain.js' };
+</script>
+<script src="node_modules/monaco-editor/min/vs/loader.js"></script>
+<script src="icons.js"></script>
+<script src="node_modules/emmet-monaco-es/dist/emmet-monaco.min.js"></script>
+<script src="renderer.js"></script>
+<script src="git-view.js"></script>
+<script src="designer.js"></script>
+</body>
+</html>

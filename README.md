@@ -1,2 +1,57 @@
-# nova-studio
-Build apps for iPhone, Android, Windows, Linux, Mac and the web - from Windows.
+# Nova Studio
+
+**Build apps for iPhone, Android, Windows, Linux, Mac and the web, from Windows.**
+
+Nova Studio is a glassy, friendly app studio. Write code or build screens by dragging blocks, see the result live on a phone preview, and turn it into a real app with one click.
+
+**[⬇ Download Nova Studio for Windows](https://github.com/Vakajank-cy/nova-studio/releases/latest)**
+
+## Features
+
+- **Code editor**: the same editor engine as VS Code, with Emmet (`ul>li*3` + Tab), ready-made snippets, search in all files, `Ctrl+P` to open files and `Ctrl+Shift+P` for all commands.
+- **Visual designer**: drag headings, buttons, cards, counters, switches, sliders, to-do lists and a tab bar onto a phone. Build several screens, use templates (login, profile, list, settings) and buttons that open other screens. No code needed.
+- **Live preview**: iPhone, Android, tablet and desktop sizes. **Inspect** jumps from anything in the preview to its code.
+- **Preview on your phone**: scan a QR code on the same Wi-Fi. The page updates every time you save.
+- **Builds**
+  - Windows `.exe` with your own icon
+  - Linux and Mac apps, made right on Windows
+  - iPhone `.ipa` and Android `.apk`, built for free on GitHub's cloud machines
+  - Website ready to upload
+- **Git**: save versions, see what changed, go back in time, upload to GitHub.
+- **Publish to GitHub**: share a project and make a release people can download.
+- **Make it yours**: glass, dark or light theme, any accent colour, window buttons left (Mac) or right (Windows), interface size, and more.
+- **Flutter**: one-click install, then build Flutter apps too.
+
+## Install
+
+1. Download `Nova Studio Setup x.y.z.exe` from [Releases](https://github.com/Vakajank-cy/nova-studio/releases/latest).
+2. Run it. If Windows shows "Windows protected your PC", choose **More info → Run anyway** (the installer is not code-signed yet).
+3. Nova Studio appears on your Desktop and in the Start menu.
+
+### Cloud builds (iPhone and Android)
+
+Press **Connect GitHub** in the bottom bar, create a token with the `repo` and `workflow` permissions, and paste it in. Nova Studio makes a private repository for each app and builds it on GitHub Actions.
+
+- `.apk`: copy it to your Android phone and open it.
+- `.ipa`: it is not signed by Apple. Install it with a sideloading tool (for example Sideloadly or AltStore) and your Apple ID.
+
+## Build Nova Studio from source
+
+You need Node.js 20+.
+
+```bash
+npm install
+npm start                      # run in development
+npx @electron/packager . "Nova Studio" --platform=win32 --arch=x64 --asar --extra-resource=assets/rcedit-x64.exe --ignore="^/(out|dist|installer\.nsi|assets/rcedit-x64\.exe)" --out=out
+makensis installer.nsi         # makes dist/Nova Studio Setup x.y.z.exe
+```
+
+`assets/rcedit-x64.exe` (from [electron/rcedit](https://github.com/electron/rcedit), MIT) is needed to put icons on built `.exe` files.
+
+## Made with
+
+[Electron](https://www.electronjs.org/) · [Monaco Editor](https://microsoft.github.io/monaco-editor/) · [emmet-monaco-es](https://github.com/troy351/emmet-monaco-es) · [node-qrcode](https://github.com/soldair/node-qrcode) · [Capacitor](https://capacitorjs.com/) (cloud builds) · [NSIS](https://nsis.sourceforge.io/)
+
+---
+
+Made by **Vakaris Jonas Jankauskas**.
