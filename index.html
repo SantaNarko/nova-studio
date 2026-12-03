@@ -135,7 +135,7 @@
       <div id="stage">
         <div id="device" class="dev-iphone">
           <div class="dev-top"></div>
-          <div id="screen"><iframe id="prevFrame" title="Preview" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock"></iframe></div>
+          <div id="screen"><div id="statusBar" aria-hidden="true"><span class="sb-time">9:41</span><span class="sb-icons"><i></i><i></i><b></b></span></div><iframe id="prevFrame" title="Preview" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock"></iframe></div>
           <div id="prevEmpty" class="muted small"><i data-icon="eye"></i><span>Open an .html file to see it here.<br>Flutter apps open in their own window when you press Run.</span></div>
         </div>
       </div>
@@ -275,6 +275,14 @@
   </div>
 </div>
 
+<div class="modal" id="askModal" hidden>
+  <div class="dialog" role="alertdialog" aria-labelledby="askTitle">
+    <h2 id="askTitle"></h2>
+    <p class="muted" id="askText" style="white-space:pre-line;margin:0"></p>
+    <div class="row-end" id="askBtns"></div>
+  </div>
+</div>
+
 <div class="modal" id="nameModal" hidden>
   <div class="dialog" role="dialog" aria-label="Name">
     <h2 id="nameTitle">New project</h2>
@@ -289,7 +297,7 @@
 </script>
 <script src="node_modules/monaco-editor/min/vs/loader.js"></script>
 <script src="icons.js"></script>
-<script src="node_modules/emmet-monaco-es/dist/emmet-monaco.min.js"></script>
+<script src="vendor/emmet-monaco.min.js"></script>
 <script src="renderer.js"></script>
 <script src="git-view.js"></script>
 <script src="designer.js"></script>

@@ -1,7 +1,7 @@
 // Nova Studio - main process
 const { app, BrowserWindow, ipcMain, dialog, shell, net, clipboard, nativeImage } = require('electron');
 const TEMPLATES = require('./templates');
-const { buildArchive } = require('./pack');
+const { buildArchive, appMain } = require('./pack');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -57,6 +57,7 @@ function createWindow() {
     icon: path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     title: 'Nova Studio',
     webPreferences: {
+      backgroundThrottling: false,
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, nodeIntegration: false, webviewTag: false
     }
@@ -148,6 +149,17 @@ ipcMain.handle('lan:start', async () => {
 ipcMain.handle('lan:stop', () => new Promise((res) => { if (!lanServer) return res(true); lanServer.close(() => { lanServer = null; lanPort = 0; res(true); }); }));
 
 if (process.platform === 'win32') app.setAppUserModelId('com.vakaris.novastudio');
+// Windows: keep painting even when Windows thinks the window is covered (glass windows could freeze until the mouse moved)
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+// Only one Nova Studio at a time: opening it again brings the open window to the front.
+if (!process.env.NOVA_MULTI && !app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
+app.on('second-instance', () => {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+});
 app.whenReady().then(() => {
   server.listen(0, '127.0.0.1', () => { previewPort = server.address().port; createWindow(); });
 });
@@ -199,7 +211,12 @@ ipcMain.handle('web:exportApp', async (e, projectDir, appName, appCfg = {}) => {
     fs.rmSync(outDir, { recursive: true, force: true });
     // 1) runtime, without Nova Studio's own app
     process.noAsar = true;
-    copyDir(runtimeDir, outDir, (name, dir) => path.resolve(dir) === path.join(runtimeDir, 'resources') && /^(app\.asar|app\.asar\.unpacked|app|default_app\.asar)$/.test(name));
+    copyDir(runtimeDir, outDir, (name, dir) => {
+      const d = path.resolve(dir);
+      if (d === path.resolve(runtimeDir)) return /^(uninstall.*\.exe|icon\.ico)$/i.test(name); // Nova's uninstaller and icon stay behind
+      if (d === path.join(runtimeDir, 'resources')) return /^(app\.asar|app\.asar\.unpacked|app|default_app\.asar|rcedit-x64\.exe)$/.test(name);
+      return false;
+    });
     process.noAsar = false;
     // 2) rename the program
     const ext = process.platform === 'win32' ? '.exe' : '';
@@ -209,18 +226,8 @@ ipcMain.handle('web:exportApp', async (e, projectDir, appName, appCfg = {}) => {
     // 3) the user's app
     const appDir = path.join(outDir, 'resources', 'app');
     copyDir(projectDir, path.join(appDir, 'web'), (name) => ['build', 'node_modules', '.git'].includes(name));
-    fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify({ name: safe.toLowerCase().replace(/\s+/g, '-'), productName: safe, main: 'main.js', version: '1.0.0' }, null, 2));
-    fs.writeFileSync(path.join(appDir, 'main.js'),
-`const { app, BrowserWindow } = require('electron');
-const path = require('path');
-app.whenReady().then(() => {
-  const w = new BrowserWindow({ width: 1000, height: 720, title: ${JSON.stringify(safe)}, autoHideMenuBar: true,${appCfg.icon && /^[\w ./-]+\.png$/i.test(appCfg.icon) && !appCfg.icon.includes('..') ? `
-    icon: path.join(__dirname, 'web', ${JSON.stringify(appCfg.icon)}),` : ''}
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
-  w.loadFile(path.join(__dirname, 'web', 'index.html'));
-});
-app.on('window-all-closed', () => app.quit());
-`);
+    fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify({ name: safe.toLowerCase().replace(/\s+/g, '-'), productName: safe, main: 'main.js', version: /^\d+(\.\d+){0,3}$/.test(appCfg.version || '') ? appCfg.version : '1.0.0' }, null, 2));
+    fs.writeFileSync(path.join(appDir, 'main.js'), appMain(safe, appCfg.icon));
     // 4) icon and file details on the .exe
     const icon = safeIcon(projectDir, appCfg.icon);
     const rcedit = path.join(process.resourcesPath, 'rcedit-x64.exe');
@@ -281,7 +288,7 @@ ipcMain.handle('web:exportArchive', async (e, projectDir, appName, platform, app
     const outDir = path.join(projectDir, 'build', platform === 'darwin' ? 'macos' : 'linux');
     fs.mkdirSync(outDir, { recursive: true });
     const outFile = path.join(outDir, name + (platform === 'darwin' ? '-macOS.tar.gz' : '-linux-x64.tar.gz'));
-    await buildArchive({ runtimeZip, platform, projectDir, name, outFile, log: send, icon: appCfg.icon });
+    await buildArchive({ runtimeZip, platform, projectDir, name, outFile, log: send, icon: appCfg.icon, id: appCfg.id, version: appCfg.version });
     return { ok: true, dir: outDir, file: outFile };
   } catch (err) { return { error: err.message }; }
 });
@@ -513,7 +520,12 @@ ipcMain.handle('proc:run', (e, cmd, cwd) => {
   p.stdout.on('data', (d) => send('out', d));
   p.stderr.on('data', (d) => send('err', d));
   p.on('error', (err) => send('err', err.message + '\n'));
-  p.on('close', (code) => { procs.delete(id); send('exit', code); });
+  // 'close' waits for every program that shares the output, so "start app.exe" would look busy until the app closes.
+  // Finish on 'exit' too, after a short pause for the last output.
+  let ended = false;
+  const end = (code) => { if (ended) return; ended = true; procs.delete(id); send('exit', code == null ? 1 : code); };
+  p.on('close', end);
+  p.on('exit', (code) => setTimeout(() => end(code), 400));
   return id;
 });
 ipcMain.handle('proc:input', (e, id, text) => { const p = procs.get(id); if (p) p.stdin.write(text); });

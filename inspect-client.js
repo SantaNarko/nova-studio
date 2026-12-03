@@ -33,7 +33,22 @@
       attrs: [...el.attributes].map((a) => [a.name, a.value.slice(0, 80)]).slice(0, 6) }, '*');
   }, true);
   window.addEventListener('message', (e) => {
+    if (e.data && e.data.nova === 'touch') {
+      let st = document.getElementById('__nova_touch');
+      if (e.data.on && !st) { st = document.createElement('style'); st.id = '__nova_touch'; st.textContent = '::-webkit-scrollbar{width:0;height:0}'; (document.head || document.documentElement).appendChild(st); }
+      if (!e.data.on && st) st.remove();
+    }
     if (e.data && e.data.nova === 'inspect') { on = !!e.data.on; document.documentElement.style.cursor = on ? 'crosshair' : ''; if (!on) hide(); }
   });
+  // tell Nova the page colour so the phone status bar can match it
+  function sendBg() {
+    const pick = (el) => el && getComputedStyle(el).backgroundColor;
+    let c = pick(document.body);
+    if (!c || c === 'transparent' || /rgba\(.*,\s*0\)$/.test(c)) c = pick(document.documentElement);
+    if (!c || c === 'transparent' || /rgba\(.*,\s*0\)$/.test(c)) c = 'rgb(255, 255, 255)';
+    parent.postMessage({ nova: 'bg', color: c }, '*');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sendBg); else sendBg();
+  window.addEventListener('load', sendBg);
   parent.postMessage({ nova: 'ready' }, '*');
 })();

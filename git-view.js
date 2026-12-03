@@ -71,6 +71,8 @@
     if (window.Designer) await Designer.flush();
     if (!(await ensureIdentity())) return;
     if (!(await run(['add', '-A']))) return;
+    const st = await git(['status', '--porcelain']);
+    if (st.code === 0 && !String(st.stdout || '').trim()) { setStatus('Ready'); toast('Nothing changed since the last saved version.', 'info'); return; }
     if (!(await run(['commit', '-m', msg], 'Version saved'))) return;
     box.value = '';
     toast('Version saved: ' + msg, 'ok');
@@ -100,8 +102,8 @@
     renderTabs(); renderTree(); refreshPreview();
   }
   async function restore(h, s) {
-    if (info.changes.length && !confirm('You have changes that are not saved in Git. Restoring will replace your files with the version "' + s + '".\n\nContinue?')) return;
-    if (!info.changes.length && !confirm('Replace your files with the version "' + s + '"? You can still go back: this makes a new version.')) return;
+    if (info.changes.length && !(await askYes('Restore "' + s + '"?', 'You have changes that are not saved in Git. Restoring will replace your files with this version.', 'Restore', true))) return;
+    if (!info.changes.length && !(await askYes('Restore "' + s + '"?', 'Your files will be replaced with this version. You can still go back: this makes a new version.', 'Restore'))) return;
     if (!(await ensureIdentity())) return;
     if (!(await run(['checkout', h, '--', '.']))) return;
     await run(['add', '-A']);

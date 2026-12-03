@@ -309,7 +309,7 @@ ${d.screens.map((sc, i) => `<main data-screen="${esc(sc.id)}"${i ? ' hidden' : '
         { label: 'Rename', icon: 'edit', run: () => renameScreen(i) },
         { label: 'Duplicate', icon: 'copy', run: () => { const c = JSON.parse(JSON.stringify(sc)); c.id = sid(); c.name = sc.name + ' copy'; c.items.forEach((x) => (x.id = uid())); change((d) => d.screens.splice(i + 1, 0, c)); cur.si = i + 1; render(); } },
         ...(i > 0 ? [{ label: 'Make first screen', icon: 'up', run: () => { change((d) => { const [x] = d.screens.splice(i, 1); d.screens.unshift(x); }); cur.si = 0; render(); } }] : []),
-        ...(cur.design.screens.length > 1 ? ['-', { label: 'Delete screen', icon: 'trash', danger: true, run: () => { if (!confirm('Delete the screen "' + sc.name + '"?')) return; change((d) => d.screens.splice(i, 1)); cur.si = Math.max(0, i - 1); cur.sel = null; render(); } }] : [])
+        ...(cur.design.screens.length > 1 ? ['-', { label: 'Delete screen', icon: 'trash', danger: true, run: async () => { if (!(await askYes('Delete the screen "' + sc.name + '"?', 'Blocks on this screen are deleted too. You can undo with Ctrl+Z.', 'Delete', true))) return; change((d) => d.screens.splice(i, 1)); cur.si = Math.max(0, i - 1); cur.sel = null; render(); } }] : [])
       ]); };
       box.appendChild(b);
     });

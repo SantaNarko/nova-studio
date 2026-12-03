@@ -92,6 +92,8 @@ function workflow(kind, targets, name, appCfg = {}) {
           npm init -y > /dev/null
           npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/${plat}@6
           npx cap init "$APP_NAME" "$APP_ID" --web-dir www
+          # keep the page below the iPhone status bar, like Safari and the Nova preview
+          if [ -f capacitor.config.json ]; then node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('capacitor.config.json'));c.ios=Object.assign({},c.ios,{contentInset:'always'});fs.writeFileSync('capacitor.config.json',JSON.stringify(c,null,2))"; fi
           npx cap add ${plat}
           if [ -n "$APP_ICON" ] && [ -f "www/$APP_ICON" ]; then
             mkdir -p assets && cp "www/$APP_ICON" assets/logo.png

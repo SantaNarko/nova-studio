@@ -102,7 +102,7 @@ const game = {
   <style>
     body { margin: 0; background: #0b0d18; color: #fff; font-family: system-ui, sans-serif; overflow: hidden; touch-action: none; }
     canvas { display: block; }
-    #hud { position: fixed; top: 12px; left: 0; right: 0; text-align: center; font-size: 20px; font-weight: 700; pointer-events: none; }
+    #hud { position: fixed; top: max(56px, env(safe-area-inset-top)); left: 0; right: 0; text-align: center; font-size: 20px; font-weight: 700; pointer-events: none; }
   </style>
 </head>
 <body>

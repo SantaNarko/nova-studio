@@ -55,3 +55,20 @@ makensis installer.nsi         # makes dist/Nova Studio Setup x.y.z.exe
 ---
 
 Made by **Vakaris Jonas Jankauskas**.
+
+## Changes
+
+### 1.0.1
+- Phone preview shows a real status bar (time, signal, battery); pages start below it, like Safari and Chrome on a phone. iOS builds match.
+- Dialogs appear at once (they could stay invisible for seconds on some Windows PCs).
+- New in-app question box for delete, unsaved changes, Git restore and publish (the Windows box could leave the keyboard stuck).
+- Escape closes open windows.
+- Emmet no longer shows error messages while typing HTML.
+- Window buttons stay visible when the window is narrow or zoomed in.
+- Only one Nova Studio window: opening it again brings the open one to the front.
+- Terminal: `start app.exe` no longer keeps the terminal busy; Stop always frees it.
+- Windows export no longer copies Nova's uninstaller into your app.
+- Mac export uses your app name, ID, version and icon.
+- The window title of exported apps is the app name.
+- Game template: score is no longer hidden under the phone notch.
+- Git: clear message when there is nothing new to save.

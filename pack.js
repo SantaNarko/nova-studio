@@ -130,17 +130,44 @@ app.whenReady().then(() => {
   const w = new BrowserWindow({ width: 1000, height: 720, title: ${JSON.stringify(name)}, autoHideMenuBar: true,${icon && /^[\w ./-]+\.png$/i.test(icon) && !icon.includes('..') ? `
     icon: path.join(__dirname, 'web', ${JSON.stringify(icon)}),` : ''}
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  w.on('page-title-updated', (e) => e.preventDefault()); // keep the app name in the title bar
   w.loadFile(path.join(__dirname, 'web', 'index.html'));
 });
 app.on('window-all-closed', () => app.quit());
 `;
 }
 
+// Put the app's own name, ID and version into the Mac Info.plist.
+function macPlist(xml, { name, id, version }) {
+  const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const set = (key, val) => {
+    const re = new RegExp('(<key>' + key + '</key>\\s*<string>)[^<]*(</string>)');
+    if (re.test(xml)) xml = xml.replace(re, (m, a, b) => a + esc(val) + b);
+    else xml = xml.replace(/<dict>/, '<dict>\n\t<key>' + key + '</key>\n\t<string>' + esc(val) + '</string>');
+  };
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'app';
+  set('CFBundleName', name.slice(0, 15));
+  set('CFBundleDisplayName', name);
+  set('CFBundleIdentifier', /^[A-Za-z0-9.-]+$/.test(id || '') ? id : 'com.novastudio.' + slug);
+  set('CFBundleShortVersionString', version);
+  set('CFBundleVersion', version);
+  return xml;
+}
+// A Mac .icns that holds the PNG as-is (macOS reads PNG data inside icns).
+function pngToIcns(png) {
+  const w = png.length > 24 ? png.readUInt32BE(16) : 512;
+  const type = w >= 1024 ? 'ic10' : w >= 512 ? 'ic09' : w >= 256 ? 'ic08' : 'ic07';
+  const head = Buffer.alloc(8); head.write(type, 0, 'ascii'); head.writeUInt32BE(png.length + 8, 4);
+  const top = Buffer.alloc(8); top.write('icns', 0, 'ascii'); top.writeUInt32BE(png.length + 16, 4);
+  return Buffer.concat([top, head, png]);
+}
+
 /**
  * Make <name>-linux-x64.tar.gz or <name>-macos.tar.gz from a runtime zip and a web project.
  * platform: 'linux' | 'darwin'
  */
-async function buildArchive({ runtimeZip, platform, projectDir, name, outFile, log = () => {}, icon }) {
+async function buildArchive({ runtimeZip, platform, projectDir, name, outFile, log = () => {}, icon, id, version }) {
+  version = /^\d+(\.\d+){0,3}$/.test(version || '') ? version : '1.0.0';
   const zip = readZip(fs.readFileSync(runtimeZip));
   const tar = new TarGz(outFile);
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'app';
@@ -157,6 +184,8 @@ async function buildArchive({ runtimeZip, platform, projectDir, name, outFile, l
   if (platform === 'darwin') resDir = name + '.app/Contents/Resources/';
   else resDir = root + 'resources/';
 
+  let iconPng = null;
+  if (icon && /^[\w ./-]+\.png$/i.test(icon) && !icon.includes('..')) { try { iconPng = fs.readFileSync(path.join(projectDir, ...icon.split('/'))); } catch {} }
   log('Packing the app (this can take a minute)…\n');
   for (const e of zip.entries) {
     if (/(^|\/)default_app\.asar$/.test(e.name)) continue;
@@ -164,12 +193,14 @@ async function buildArchive({ runtimeZip, platform, projectDir, name, outFile, l
     if (!target) continue;
     const isLink = (e.mode & 0o170000) === 0o120000;
     if (e.dir) { await tar.add(target, { type: '5', mode: e.mode & 0o7777 || 0o755 }); continue; }
-    const data = zip.data(e);
+    let data = zip.data(e);
+    if (platform === 'darwin' && target === name + '.app/Contents/Info.plist') data = Buffer.from(macPlist(data.toString('utf8'), { name, id, version }));
+    if (platform === 'darwin' && target === name + '.app/Contents/Resources/electron.icns' && iconPng) data = pngToIcns(iconPng);
     if (isLink) await tar.add(target, { type: '2', link: data.toString('utf8'), mode: 0o777 });
     else await tar.add(target, { data, mode: (e.mode & 0o7777) || 0o644 });
   }
   log('Adding your app…\n');
-  await tar.add(resDir + 'app/package.json', { data: Buffer.from(JSON.stringify({ name: slug, productName: name, version: '1.0.0', main: 'main.js' }, null, 2)) });
+  await tar.add(resDir + 'app/package.json', { data: Buffer.from(JSON.stringify({ name: slug, productName: name, version, main: 'main.js' }, null, 2)) });
   await tar.add(resDir + 'app/main.js', { data: Buffer.from(appMain(name, icon)) });
   for (const rel of listFiles(projectDir)) {
     await tar.add(resDir + 'app/web/' + rel, { data: fs.readFileSync(path.join(projectDir, ...rel.split('/'))) });
@@ -189,4 +220,4 @@ async function buildArchive({ runtimeZip, platform, projectDir, name, outFile, l
   return outFile;
 }
 
-module.exports = { readZip, buildArchive, listFiles };
+module.exports = { readZip, buildArchive, listFiles, macPlist, pngToIcns, appMain };

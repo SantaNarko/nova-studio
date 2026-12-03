@@ -13,8 +13,8 @@ const TARGETS = [
   { id: 'web', label: 'Web', out: 'website' }
 ];
 const DEVICES = {
-  iphone: { label: 'iPhone', icon: 'phone', w: 390, h: 844, pad: 9, top: 0 },
-  android: { label: 'Android', icon: 'phone', w: 412, h: 915, pad: 9, top: 0 },
+  iphone: { label: 'iPhone', icon: 'phone', w: 390, h: 844, pad: 9, top: 0, sb: 47 },
+  android: { label: 'Android', icon: 'phone', w: 412, h: 915, pad: 9, top: 0, sb: 32 },
   tablet: { label: 'Tablet', icon: 'tablet', w: 820, h: 1180, pad: 12, top: 0 },
   desktop: { label: 'Desktop', icon: 'monitor', w: 1280, h: 800, pad: 0, top: 28 }
 };
@@ -80,12 +80,21 @@ function toast(msg, kind = 'info', action, ms = 4500) {
   function close() { if (done) return; done = true; t.classList.add('out'); setTimeout(() => t.remove(), 220); }
   setTimeout(close, action ? ms * 2 : ms);
 }
-window.addEventListener('error', (e) => { if (/ResizeObserver/.test(e.message || '')) return; toast('Something went wrong: ' + e.message, 'err'); });
+// Errors inside the editor engine (Monaco, Emmet) are logged, not shown: they never affect the user's files.
+const editorInternal = (stack) => /monaco-editor|emmet-monaco|vs\/editor/.test(stack || '');
+let lastErr = '', lastErrAt = 0;
+function reportError(msg, stack) {
+  if (editorInternal(stack)) { console.warn('[editor]', msg, stack); return; }
+  if (msg === lastErr && Date.now() - lastErrAt < 5000) return; // no floods of the same message
+  lastErr = msg; lastErrAt = Date.now();
+  toast('Something went wrong: ' + msg, 'err');
+}
+window.addEventListener('error', (e) => { if (/ResizeObserver/.test(e.message || '')) return; reportError(e.message, (e.error && e.error.stack) || e.filename); });
 window.addEventListener('unhandledrejection', (e) => {
   const r = e.reason, msg = (r && r.message) || String(r || '');
   // Monaco cancels its own background work when a file closes: that is normal, not an error
   if ((r && r.name === 'Canceled') || msg === 'Canceled' || /^Canceled/.test(msg)) { e.preventDefault(); return; }
-  toast('Something went wrong: ' + msg, 'err');
+  reportError(msg, r && r.stack);
 });
 
 // ---------------- settings & theme
@@ -298,7 +307,7 @@ async function renameItem(item) {
   toast('Renamed to ' + name, 'ok', null, 2000);
 }
 async function deleteItem(item) {
-  if (!confirm('Move "' + item.name + '" to the Recycle Bin?')) return;
+  if (!(await askYes('Delete "' + item.name + '"?', 'It goes to the Recycle Bin, so you can get it back.', 'Move to Recycle Bin', true))) return;
   await api.fs.trash(item.path);
   for (const p of [...open.keys()]) if (p === item.path || p.startsWith(item.path + sep())) closeTab(p, true);
   fileCache = null; await detectKind(); await renderTree(); refreshPreview();
@@ -383,8 +392,10 @@ function renderTabs() {
 function closeTab(p, force) {
   if (!open.has(p)) return;
   if (!force && isDirty(p)) {
-    const r = confirm(baseName(p) + ' has changes that are not saved.\n\nPress OK to save them, or Cancel to close without saving.');
-    if (r) saveFile(p);
+    askChoice('Save changes to ' + baseName(p) + '?', 'Your changes will be lost if you close without saving.', [
+      { label: 'Cancel', value: null }, { label: "Don't save", value: 'drop' }, { label: 'Save', value: 'save', kind: 'primary' },
+    ]).then(async (c) => { if (!c) return; if (c === 'save') await saveFile(p); closeTab(p, true); });
+    return;
   }
   const ce = open.get(p); if (ce.model) ce.model.dispose(); open.delete(p);
   if (active === p) {
@@ -444,7 +455,7 @@ function renderDevices() {
   for (const [id, d] of Object.entries(DEVICES)) {
     const b = el('button', id === settings.device ? 'on' : '', ic(d.icon));
     b.title = d.label; b.setAttribute('aria-label', d.label); b.setAttribute('aria-pressed', id === settings.device);
-    b.onclick = () => { saveSettings({ device: id }); renderDevices(); };
+    b.onclick = () => { saveSettings({ device: id }); renderDevices(); sendTouch(); };
     box.appendChild(b);
   }
 }
@@ -457,8 +468,13 @@ function layoutDevice() {
   const s = Math.min((cw - 2 * d.pad) / d.w, (ch - 2 * d.pad - d.top) / d.h, 1);
   dev.style.width = Math.round(d.w * s + 2 * d.pad) + 'px';
   dev.style.height = Math.round(d.h * s + 2 * d.pad + d.top) + 'px';
-  f.style.width = d.w + 'px'; f.style.height = d.h + 'px';
+  const sb = d.sb || 0; // phone status bar: the page starts below it, as in Safari / Chrome on a phone
+  f.style.width = d.w + 'px'; f.style.height = (d.h - sb) + 'px';
   f.style.transform = 'scale(' + s + ')';
+  f.style.marginTop = Math.round(sb * s) + 'px';
+  const bar = $('#statusBar');
+  bar.hidden = !sb || f.style.display !== 'block';
+  if (sb) { bar.style.height = Math.round(sb * s) + 'px'; bar.style.fontSize = Math.max(7, 15 * s) + 'px'; bar.style.setProperty('--s', s); }
   $('#prevInfo').textContent = d.label + ' · ' + d.w + '×' + d.h + ' · ' + Math.round(s * 100) + '%';
 }
 new ResizeObserver(() => requestAnimationFrame(layoutDevice)).observe($('#stage'));
@@ -538,6 +554,29 @@ function renderRecent() {
 }
 
 // ---------------- name dialog
+// In-app question box (replaces the plain Windows confirm box). Resolves to the chosen value, or null.
+function askChoice(title, text, buttons) {
+  return new Promise((resolve) => {
+    hideMenu();
+    $('#askTitle').textContent = title; $('#askText').textContent = text || '';
+    const box = $('#askBtns'); box.innerHTML = '';
+    const m = $('#askModal');
+    const done = (v) => { m.hidden = true; m.onmousedown = null; document.removeEventListener('keydown', key, true); resolve(v); };
+    const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); } };
+    let first = null;
+    buttons.forEach((b) => {
+      const btn = el('button', 'btn' + (b.kind ? ' ' + b.kind : '')); btn.textContent = b.label;
+      btn.onclick = () => done(b.value); box.appendChild(btn);
+      if (b.kind && b.kind.includes('primary')) first = btn;
+    });
+    m.onmousedown = (e) => { if (e.target === m) done(null); };
+    document.addEventListener('keydown', key, true);
+    m.hidden = false; (first || box.lastChild).focus();
+  });
+}
+const askYes = async (title, text, ok = 'OK', danger = false) => (await askChoice(title, text, [{ label: 'Cancel', value: false }, { label: ok, value: true, kind: danger ? 'primary danger' : 'primary' }])) === true;
+window.askChoice = askChoice; window.askYes = askYes;
+
 function askName(title, hint, value = '', placeholder = '', okLabel = 'Create') {
   return new Promise((resolve) => {
     $('#nameTitle').textContent = title; $('#nameHint').textContent = hint; $('#nameOk').textContent = okLabel;
@@ -883,7 +922,12 @@ $('#newFolderBtn').onclick = () => newFolder();
 $('#refreshBtn').onclick = async () => { fileCache = null; await detectKind(); renderTree(); };
 $('#collapseBtn').onclick = () => { expanded.clear(); renderTree(); };
 $('#termClear').onclick = () => ($('#termOut').innerHTML = '');
-$('#termStop').onclick = () => { if (curProc) api.proc.kill(curProc.id); if (cloudBusy) { api.gh.cancel(); term('Cancelling cloud build…\n', 'err'); } };
+$('#termStop').onclick = () => {
+  if (curProc) {
+    const id = curProc.id; api.proc.kill(id);
+    // if the program never reports back, free the terminal anyway
+    setTimeout(() => { if (curProc && curProc.id === id) { curProc = null; term('■ Stopped\n\n', 'err'); setStatus('Ready'); } }, 1500);
+  } if (cloudBusy) { api.gh.cancel(); term('Cancelling cloud build…\n', 'err'); } };
 $('#termHide').onclick = () => saveSettings({ showTerminal: false });
 $('#prevReload').onclick = refreshPreview;
 $('#prevPop').onclick = () => { if (!needProject()) runWeb(); };
@@ -1069,7 +1113,7 @@ $('#pubPick').onclick = async () => {
 $('#pubGo').onclick = async () => {
   const repo = $('#pubRepo').value.trim();
   if (!/^[\w.-]{1,90}$/.test(repo)) return ($('#pubMsg').textContent = 'Use letters, numbers, - and _ in the name.');
-  if ($('#pubPublic').checked && !confirm('Make "' + repo + '" public? Anyone on the internet will be able to see the code and download the files.')) return;
+  if ($('#pubPublic').checked && !(await askYes('Make "' + repo + '" public?', 'Anyone on the internet will be able to see the code and download the files.', 'Make public'))) return;
   $('#pubModal').hidden = true;
   showTerminal();
   term('☁ Publishing to GitHub…\n', 'cmd');
@@ -1108,17 +1152,24 @@ $('#phoneStop').onclick = async () => { await api.lan.stop(); lanOn = false; $('
 
 // ---------------- inspect mode
 let inspecting = false;
-function setInspect(on) {
+function setInspect(on, quiet) {
   inspecting = on;
   $('#prevInspect').setAttribute('aria-pressed', on);
   const w = $('#prevFrame').contentWindow;
   if (w) w.postMessage({ nova: 'inspect', on }, '*');
-  if (on) toast('Inspect: click anything in the preview to jump to its code.', 'info', null, 2500);
+  if (on && !quiet) toast('Inspect: click anything in the preview to jump to its code.', 'info', null, 2500);
 }
 $('#prevInspect').onclick = () => setInspect(!inspecting);
-$('#prevFrame').addEventListener('load', () => { if (inspecting) setInspect(true); });
+function sendTouch() { const w = $('#prevFrame').contentWindow; if (w) w.postMessage({ nova: 'touch', on: settings.device !== 'desktop' }, '*'); }
+$('#prevFrame').addEventListener('load', () => { if (inspecting) setInspect(true, true); sendTouch(); });
 window.addEventListener('message', async (e) => {
   const d = e.data;
+  if (d && d.nova === 'bg' && /^http:\/\/127\.0\.0\.1:\d+$/.test(e.origin) && /^rgba?\([\d.,\s]+\)$/.test(d.color || '')) {
+    const [r, g, b] = d.color.match(/[\d.]+/g).map(Number);
+    const bar = $('#statusBar'); bar.style.background = d.color;
+    bar.classList.toggle('dark-text', 0.299 * r + 0.587 * g + 0.114 * b > 150);
+    return;
+  }
   if (!d || d.nova !== 'pick' || !project) return;
   if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(e.origin)) return;
   setInspect(false);
@@ -1226,3 +1277,13 @@ function setupCodeHelpers() {
   checkTools();
   refreshGh();
 })();
+
+// Escape closes the top open window (uses its own Close/Cancel button so it tidies up the same way)
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.defaultPrevented) return;
+  const open = [...document.querySelectorAll('.modal')].filter((m) => !m.hidden && m.id !== 'askModal' && m.id !== 'nameModal');
+  const m = open.pop(); if (!m) return;
+  const btn = m.querySelector('button[id$="Close"], button[id$="Cancel"]');
+  e.preventDefault();
+  if (btn) btn.click(); else m.hidden = true;
+});
