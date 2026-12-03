@@ -29,10 +29,10 @@ Get the file for your computer from [Releases](https://github.com/Vakajank-cy/no
 | Computer | File |
 |---|---|
 | Windows 10 / 11 | `Nova.Studio.Setup.x.y.z.exe` |
-| Mac with Apple chip (M1, M2, M3, M4…) | `Nova-Studio-x.y.z-mac-arm64.zip` |
-| Mac with Intel chip | `Nova-Studio-x.y.z-mac-x64.zip` |
-| Ubuntu, Debian, Mint, Zorin, Pop!_OS | `nova-studio_x.y.z_amd64.deb` |
-| Other Linux | `Nova-Studio-x.y.z-linux-x64.tar.gz` |
+| Mac with Apple chip (M1, M2, M3, M4…) | `Nova-Studio-x.y.z-mac-arm64.dmg` |
+| Mac with Intel chip | `Nova-Studio-x.y.z-mac-x64.dmg` |
+| Linux (any) | `Nova-Studio-x.y.z-x86_64.AppImage` |
+| Ubuntu, Debian, Mint, Zorin, Pop!_OS | `nova-studio_x.y.z_amd64.deb` (or the AppImage) |
 
 The **Source code** files on the release page are added by GitHub automatically; you don't need them to use Nova Studio.
 
@@ -41,18 +41,17 @@ The **Source code** files on the release page are added by GitHub automatically;
 2. Nova Studio appears on your Desktop and in the Start menu.
 
 ### Mac (macOS 11 Big Sur or newer)
-1. Unpack the `.zip` and open the **Nova Studio** folder.
-2. Double-click **Install.command** (if macOS blocks it: right-click → Open, or System Settings → Privacy & Security → **Open Anyway**).
-3. Nova Studio is copied to Applications and opens. The app is not signed by Apple, so this script lets your Mac open it. To do it by hand:
-   ```
-   cp -R "Nova Studio.app" /Applications/
-   xattr -cr "/Applications/Nova Studio.app"
-   codesign --force --deep --sign - "/Applications/Nova Studio.app"
-   ```
+Not sure which chip you have? Apple menu → **About This Mac**: "Chip: Apple M…" means arm64, "Processor: Intel" means x64.
+1. Open the `.dmg` and drag **Nova Studio** onto **Applications**.
+2. Open Nova Studio from Applications. The first time, macOS may say it cannot check the app (Nova Studio is not signed by Apple yet):
+   - macOS 14 or older: right-click Nova Studio → **Open** → **Open**.
+   - macOS 15 or newer: try to open it once, then **System Settings → Privacy & Security → Open Anyway**.
+3. Still blocked? In Terminal: `xattr -cr "/Applications/Nova Studio.app"`
 
 ### Linux
+- **AppImage** (works on most Linux systems, like a Windows .exe): right-click the file → Properties → allow running as a program (or `chmod +x Nova-Studio-*.AppImage`), then double-click it.
+  If it does not start, install FUSE 2 (`sudo apt install libfuse2`, called `libfuse2t64` on Ubuntu 24.04).
 - **.deb**: double-click it, or run `sudo apt install ./nova-studio_x.y.z_amd64.deb`. Start it from the apps menu or with `nova-studio`.
-- **.tar.gz**: unpack it and run `./install.sh` (no admin rights needed; installs into your home folder).
 
 ### Cloud builds (iPhone and Android)
 
@@ -70,8 +69,9 @@ npm install
 npm start                      # run in development
 npx @electron/packager . "Nova Studio" --platform=win32 --arch=x64 --asar --extra-resource=assets/rcedit-x64.exe --ignore="^/(out|dist|installer\.nsi|assets/rcedit-x64\.exe)" --out=out
 makensis installer.nsi         # makes dist/Nova Studio Setup x.y.z.exe
-bash packaging/build-mac-linux.sh   # Mac .zip (arm64 + x64), Linux .deb and .tar.gz in dist/ (run on Linux or Mac)
 ```
+
+The Mac `.dmg` and Linux `.AppImage` / `.deb` are built automatically on GitHub's own Mac and Linux machines by [`.github/workflows/installers.yml`](.github/workflows/installers.yml) whenever the version in `package.json` changes (or by hand: **Actions → Mac and Linux installers → Run workflow**).
 
 `assets/rcedit-x64.exe` (from [electron/rcedit](https://github.com/electron/rcedit), MIT) is needed to put icons on built `.exe` files.
 
@@ -86,7 +86,7 @@ Made by **Vakaris Jonas Jankauskas**.
 ## Changes
 
 ### 1.0.1
-- Nova Studio now installs on Mac (Apple chip and Intel) and Linux (.deb and .tar.gz), not just Windows.
+- Nova Studio now installs on Mac (.dmg for Apple chip and Intel) and Linux (.AppImage and .deb), not just Windows.
 - Mac: app menu (Cmd+C / Cmd+V / Cmd+Q), Mac-style window buttons, finds Homebrew tools, Flutter for Apple chips.
 - Mac and Linux: Stop ends everything a command started; the build target starts on your own system.
 - Phone preview shows a real status bar (time, signal, battery); pages start below it, like Safari and Chrome on a phone. iOS builds match.
@@ -105,4 +105,4 @@ Made by **Vakaris Jonas Jankauskas**.
 
 ## License
 
-MIT - see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE), which also lists the open-source software Nova Studio is built on.

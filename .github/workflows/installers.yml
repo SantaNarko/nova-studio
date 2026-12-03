@@ -1,0 +1,104 @@
+# Builds the Mac (.dmg) and Linux (.AppImage, .deb) installers on GitHub's own Mac and Linux machines
+# and adds them to the release for the version in package.json.
+name: Mac and Linux installers
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths: ['package.json', '.github/workflows/installers.yml']
+
+permissions:
+  contents: write
+
+env:
+  ELECTRON: '33.4.11'
+  IGNORE: '^/(out|outx|dist|packaging|installer\.nsi|assets/rcedit-x64\.exe|assets/icon\.icns|README\.md|\.gitignore|LICENSE|\.github)'
+
+jobs:
+  mac:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci
+      - name: Build Nova Studio.app (Apple chip and Intel)
+        run: |
+          V=$(node -p "require('./package.json').version"); echo "V=$V" >> $GITHUB_ENV
+          for A in arm64 x64; do
+            npx @electron/packager . "Nova Studio" --platform=darwin --arch=$A --electron-version=$ELECTRON --out=outx --overwrite --asar \
+              --icon=assets/icon.icns --app-bundle-id=com.vakaris.novastudio --app-category-type=public.app-category.developer-tools \
+              --ignore="$IGNORE" --app-version=$V
+            codesign --force --deep --sign - "outx/Nova Studio-darwin-$A/Nova Studio.app"
+            codesign --verify --deep --strict "outx/Nova Studio-darwin-$A/Nova Studio.app"
+          done
+      - name: Check that it opens
+        run: |
+          APP="outx/Nova Studio-darwin-arm64/Nova Studio.app"
+          "$APP/Contents/MacOS/Nova Studio" &
+          sleep 15
+          pgrep -f "Nova Studio.app/Contents/MacOS/Nova Studio" >/dev/null && echo "Nova Studio is running" || (echo "Nova Studio did not start"; exit 1)
+          pkill -f "Nova Studio.app" || true
+      - name: Make .dmg (drag to Applications)
+        run: |
+          for A in arm64 x64; do
+            S="outx/dmg-$A"; mkdir -p "$S"
+            cp -R "outx/Nova Studio-darwin-$A/Nova Studio.app" "$S/"
+            ln -s /Applications "$S/Applications"
+            cp packaging/"READ ME.txt" "$S/READ ME.txt"
+            hdiutil create -volname "Nova Studio" -srcfolder "$S" -ov -format UDZO -fs HFS+ "Nova-Studio-$V-mac-$A.dmg"
+            hdiutil verify "Nova-Studio-$V-mac-$A.dmg"
+          done
+      - name: Add to the release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "Nova Studio $V" --notes "Nova Studio $V"
+          gh release upload "v$V" Nova-Studio-$V-mac-arm64.dmg Nova-Studio-$V-mac-x64.dmg --clobber
+          for f in Nova-Studio-$V-mac-arm64.zip Nova-Studio-$V-mac-x64.zip; do gh release delete-asset "v$V" "$f" -y 2>/dev/null || true; done
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci
+      - name: Build AppImage and .deb
+        run: |
+          V=$(node -p "require('./package.json').version"); echo "V=$V" >> $GITHUB_ENV
+          npx @electron/packager . nova-studio --platform=linux --arch=x64 --electron-version=$ELECTRON --out=outx --overwrite --asar \
+            --icon=assets/icon.png --executable-name=nova-studio --ignore="$IGNORE" --app-version=$V
+          L=outx/nova-studio-linux-x64
+          # AppImage: one file, double-click to run
+          D=outx/Nova_Studio.AppDir; mkdir -p $D/usr/lib
+          cp -R $L $D/usr/lib/nova-studio
+          cp packaging/AppRun $D/AppRun; chmod +x $D/AppRun
+          sed 's#^Exec=.*#Exec=nova-studio %U#' packaging/nova-studio.desktop > $D/nova-studio.desktop
+          cp assets/icon.png $D/nova-studio.png; cp assets/icon.png $D/.DirIcon
+          wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -O appimagetool
+          chmod +x appimagetool
+          APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 ./appimagetool $D "Nova-Studio-$V-x86_64.AppImage"
+          chmod +x "Nova-Studio-$V-x86_64.AppImage"
+          # .deb for Ubuntu / Debian / Mint
+          B=outx/deb; mkdir -p $B/DEBIAN $B/opt/nova-studio $B/usr/bin $B/usr/share/applications $B/usr/share/icons/hicolor/512x512/apps
+          cp -R $L/. $B/opt/nova-studio/
+          ln -s /opt/nova-studio/nova-studio $B/usr/bin/nova-studio
+          cp packaging/nova-studio.desktop $B/usr/share/applications/
+          cp assets/icon.png $B/usr/share/icons/hicolor/512x512/apps/nova-studio.png
+          sed -e "s/@VERSION@/$V/" -e "s/@SIZE@/$(du -sk $B/opt | cut -f1)/" packaging/deb-control > $B/DEBIAN/control
+          cp packaging/deb-postinst $B/DEBIAN/postinst; chmod 755 $B/DEBIAN/postinst
+          dpkg-deb --build --root-owner-group $B "nova-studio_${V}_amd64.deb"
+      - name: Check that it opens
+        run: |
+          sudo apt-get install -y xvfb >/dev/null
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a ./Nova-Studio-$V-x86_64.AppImage &
+          sleep 15
+          pgrep -f nova-studio >/dev/null && echo "Nova Studio is running" || (echo "Nova Studio did not start"; exit 1)
+          pkill -f nova-studio || true
+      - name: Add to the release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "Nova Studio $V" --notes "Nova Studio $V"
+          gh release upload "v$V" "Nova-Studio-$V-x86_64.AppImage" "nova-studio_${V}_amd64.deb" --clobber
+          gh release delete-asset "v$V" "Nova-Studio-$V-linux-x64.tar.gz" -y 2>/dev/null || true

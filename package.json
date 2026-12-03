@@ -5,7 +5,9 @@
   "description": "Nova Studio - build apps for every platform",
   "main": "main.js",
   "author": "Vakaris Jonas Jankauskas",
-  "license": "UNLICENSED",
+  "homepage": "https://github.com/Vakajank-cy/nova-studio",
+  "repository": { "type": "git", "url": "https://github.com/Vakajank-cy/nova-studio.git" },
+  "license": "MIT",
   "scripts": {
     "start": "electron ."
   },
