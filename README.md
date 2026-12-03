@@ -30,7 +30,8 @@ Get the file for your computer from [Releases](https://github.com/Vakajank-cy/no
 |---|---|
 | Windows 10 / 11 | `Nova.Studio.Setup.x.y.z.exe` |
 | Mac with Apple chip (M1, M2, M3, M4…) | `Nova-Studio-x.y.z-mac-arm64.dmg` |
-| Mac with Intel chip | `Nova-Studio-x.y.z-mac-x64.dmg` |
+| Mac with Intel chip, macOS 11 or newer | `Nova-Studio-x.y.z-mac-x64.dmg` |
+| Older Intel Mac: macOS 10.13 High Sierra, 10.14, 10.15 | `Nova-Studio-x.y.z-mac-legacy-x64.dmg` |
 | Linux (any) | `Nova-Studio-x.y.z-x86_64.AppImage` |
 | Ubuntu, Debian, Mint, Zorin, Pop!_OS | `nova-studio_x.y.z_amd64.deb` (or the AppImage) |
 
@@ -40,8 +41,10 @@ The **Source code** files on the release page are added by GitHub automatically;
 1. Run `Nova.Studio.Setup.x.y.z.exe`. If Windows shows "Windows protected your PC", choose **More info → Run anyway** (the installer is not code-signed yet).
 2. Nova Studio appears on your Desktop and in the Start menu.
 
-### Mac (macOS 11 Big Sur or newer)
-Not sure which chip you have? Apple menu → **About This Mac**: "Chip: Apple M…" means arm64, "Processor: Intel" means x64.
+### Mac (macOS 10.13 High Sierra or newer)
+Not sure which file? Apple menu → **About This Mac**: "Chip: Apple M…" → `mac-arm64`; "Processor: Intel" with macOS 11 or newer → `mac-x64`; macOS 10.13, 10.14 or 10.15 → `mac-legacy-x64`.
+
+The legacy version uses an older engine (Electron 26), because newer ones no longer run on these macOS versions. It does the same things, but that engine no longer gets security updates, so use the normal version if your Mac can run it. Flutter needs a newer macOS; cloud builds for iPhone and Android work on any Mac.
 1. Open the `.dmg` and drag **Nova Studio** onto **Applications**.
 2. Open Nova Studio from Applications. The first time, macOS may say it cannot check the app (Nova Studio is not signed by Apple yet):
    - macOS 14 or older: right-click Nova Studio → **Open** → **Open**.
@@ -86,7 +89,7 @@ Made by **Vakaris Jonas Jankauskas**.
 ## Changes
 
 ### 1.0.1
-- Nova Studio now installs on Mac (.dmg for Apple chip and Intel) and Linux (.AppImage and .deb), not just Windows.
+- Nova Studio now installs on Mac (.dmg for Apple chip, Intel, and older Intel Macs from macOS 10.13 High Sierra) and Linux (.AppImage and .deb), not just Windows.
 - Mac: app menu (Cmd+C / Cmd+V / Cmd+Q), Mac-style window buttons, finds Homebrew tools, Flutter for Apple chips.
 - Mac and Linux: Stop ends everything a command started; the build target starts on your own system.
 - Phone preview shows a real status bar (time, signal, battery); pages start below it, like Safari and Chrome on a phone. iOS builds match.

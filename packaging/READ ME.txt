@@ -2,6 +2,7 @@ Nova Studio for Mac
 ===================
 
 Needs macOS 11 (Big Sur) or newer.
+(macOS 10.13 - 10.15? Download the "mac-legacy-x64" .dmg instead.)
 
 Install
 1. Drag "Nova Studio" onto the "Applications" folder in this window.

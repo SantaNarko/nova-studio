@@ -57,8 +57,48 @@ jobs:
           gh release upload "v$V" Nova-Studio-$V-mac-arm64.dmg Nova-Studio-$V-mac-x64.dmg --clobber
           for f in Nova-Studio-$V-mac-arm64.zip Nova-Studio-$V-mac-x64.zip; do gh release delete-asset "v$V" "$f" -y 2>/dev/null || true; done
 
+  mac-legacy:
+    # For older Intel Macs: macOS 10.13 High Sierra, 10.14 Mojave, 10.15 Catalina (Electron 26 is the last that runs there)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci
+      - name: Build Nova Studio.app for older Macs
+        run: |
+          V=$(node -p "require('./package.json').version"); echo "V=$V" >> $GITHUB_ENV
+          npx @electron/packager . "Nova Studio" --platform=darwin --arch=x64 --electron-version=26.6.10 --out=outx --overwrite --asar \
+            --icon=assets/icon.icns --app-bundle-id=com.vakaris.novastudio --app-category-type=public.app-category.developer-tools \
+            --ignore="$IGNORE" --app-version=$V
+          APP="outx/Nova Studio-darwin-x64/Nova Studio.app"
+          /usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$APP/Contents/Info.plist"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+      - name: Check that it opens (Intel build, through Rosetta)
+        continue-on-error: true
+        run: |
+          softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
+          arch -x86_64 "outx/Nova Studio-darwin-x64/Nova Studio.app/Contents/MacOS/Nova Studio" &
+          sleep 20
+          pgrep -f "Nova Studio.app/Contents/MacOS/Nova Studio" >/dev/null && echo "Nova Studio is running" || (echo "Nova Studio did not start"; exit 1)
+          pkill -f "Nova Studio.app" || true
+      - name: Make .dmg
+        run: |
+          S="outx/dmg"; mkdir -p "$S"
+          cp -R "outx/Nova Studio-darwin-x64/Nova Studio.app" "$S/"
+          ln -s /Applications "$S/Applications"
+          sed -e 's/Needs macOS 11 (Big Sur) or newer./For older Intel Macs: macOS 10.13 High Sierra, 10.14 Mojave and 10.15 Catalina./' -e '/mac-legacy-x64/d' packaging/"READ ME.txt" > "$S/READ ME.txt"
+          hdiutil create -volname "Nova Studio" -srcfolder "$S" -ov -format UDZO -fs HFS+ "Nova-Studio-$V-mac-legacy-x64.dmg"
+          hdiutil verify "Nova-Studio-$V-mac-legacy-x64.dmg"
+      - name: Add to the release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "Nova Studio $V" --notes "Nova Studio $V"
+          gh release upload "v$V" "Nova-Studio-$V-mac-legacy-x64.dmg" --clobber
+
   linux:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
