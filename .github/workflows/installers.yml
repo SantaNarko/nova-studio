@@ -17,7 +17,7 @@ env:
 
 jobs:
   mac:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -58,7 +58,7 @@ jobs:
           for f in Nova-Studio-$V-mac-arm64.zip Nova-Studio-$V-mac-x64.zip; do gh release delete-asset "v$V" "$f" -y 2>/dev/null || true; done
 
   linux:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
