@@ -72,3 +72,7 @@ Made by **Vakaris Jonas Jankauskas**.
 - The window title of exported apps is the app name.
 - Game template: score is no longer hidden under the phone notch.
 - Git: clear message when there is nothing new to save.
+
+## License
+
+MIT - see [LICENSE](LICENSE).
