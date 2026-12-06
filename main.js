@@ -476,7 +476,7 @@ ipcMain.handle('fs:search', (e, root, query, opts = {}) => {
 });
 ipcMain.on('win:zoom', (e, z) => win.webContents.setZoomFactor(z));
 // Is there a newer Nova Studio on GitHub? (only reads the public release list)
-const RELEASES = 'https://github.com/Vakajank-cy/nova-studio/releases/latest';
+const RELEASES = 'https://github.com/SantaNarko/nova-studio/releases/latest';
 function newerThan(a, b) {
   const pa = String(a).replace(/^v/, '').split('.').map(Number), pb = String(b).replace(/^v/, '').split('.').map(Number);
   for (let i = 0; i < 3; i++) { if ((pa[i] || 0) > (pb[i] || 0)) return true; if ((pa[i] || 0) < (pb[i] || 0)) return false; }
@@ -485,7 +485,7 @@ function newerThan(a, b) {
 ipcMain.handle('app:checkUpdate', async () => {
   try {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
-    const r = await net.fetch('https://api.github.com/repos/Vakajank-cy/nova-studio/releases/latest', { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Nova-Studio' }, signal: ctl.signal });
+    const r = await net.fetch('https://api.github.com/repos/SantaNarko/nova-studio/releases/latest', { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Nova-Studio' }, signal: ctl.signal });
     clearTimeout(t);
     if (!r.ok) return { error: 'HTTP ' + r.status };
     const j = await r.json();
