@@ -115,12 +115,26 @@ module.exports = function setupAndroid({ app, ipcMain, net, getWin }) {
     return new Promise((res, rej) => {
       const p = spawn(file, args, { env: env(), windowsHide: true });
       let tail = '';
+      const progress = {};
       const onData = (d) => {
         const s = d.toString();
         tail = (tail + s).slice(-2000);
         // sdkmanager draws progress bars with \r; only pass on whole, useful lines
         if (quiet) return;
-        for (const line of s.split(/\r?\n|\r/)) { const l = line.trim(); if (l && !/^\[=*\s*\]|^Picked up |^Loading (package|local)/.test(l)) send('  ' + l + '\n'); }
+        for (const line of s.split(/\r?\n|\r/)) {
+          const l = line.replace(/\[[= ]*\]?/g, ' ').replace(/\s+/g, ' ').trim();
+          if (!l || /^Picked up |^Loading (package|local)|^Fetch remote|^Computing updates|^\]/.test(l)) continue;
+          // sdkmanager prints progress as "45% Downloading x": show each step once per 10%
+          const m = l.match(/^\]?\s*(\d+)%\s+(.*)$/);
+          if (m) {
+            const key = m[2].replace(/\.{3}$/, ''), pct = Math.floor(+m[1] / 10) * 10;
+            if (progress[key] === pct) continue;
+            progress[key] = pct;
+            send(`  ${key} ${pct}%\n`);
+            continue;
+          }
+          send('  ' + l + '\n');
+        }
       };
       p.stdout.on('data', onData); p.stderr.on('data', onData);
       if (answers) { p.stdin.write(answers); }
