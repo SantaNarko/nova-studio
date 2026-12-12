@@ -89,8 +89,17 @@
     <!-- ===== Center ===== -->
     <section id="center">
       <div id="tabs"></div>
+      <button id="splitBtn" title="Split editor: two files side by side (Ctrl+\\)" data-icon="split"></button>
       <div id="editorWrap">
         <div id="editor"></div>
+        <div id="splitBar" hidden title="Drag to resize"></div>
+        <div id="side" hidden>
+          <div id="sideHead"><span class="ico" id="sideIco"></span><span id="sideName"></span><span class="grow"></span>
+            <button class="icon-btn" id="sideSwap" title="Swap sides" data-icon="swap"></button>
+            <button class="icon-btn" id="sideClose" title="Close split (Ctrl+\\)" data-icon="x"></button></div>
+          <div id="editor2"></div>
+        </div>
+        <div id="dropSide" hidden>Drop here to open on the right</div>
         <div id="imageView" hidden><img id="imageImg" alt=""><div class="muted small" id="imageInfo"></div></div>
         <div id="designer" hidden></div>
         <div id="welcome">

@@ -112,7 +112,7 @@ function applySettings() {
   if (settings.prevW) root.setProperty('--prev-w', settings.prevW + 'px');
   if (settings.termH) root.setProperty('--term-h', settings.termH + 'px');
   if (window.monaco) monaco.editor.setTheme(settings.theme === 'Light' ? 'nova-light' : 'nova-dark');
-  if (editor) editor.updateOptions({ fontSize: settings.fontSize, minimap: { enabled: settings.minimap }, wordWrap: settings.wordWrap ? 'on' : 'off' });
+  for (const ed of [editor, editor2]) if (ed) ed.updateOptions({ fontSize: settings.fontSize, minimap: { enabled: settings.minimap }, wordWrap: settings.wordWrap ? 'on' : 'off' });
   renderWinButtons();
   $('#sbSave').textContent = 'Auto save: ' + (settings.autoSave ? 'On' : 'Off');
   layoutDevice();
@@ -199,6 +199,7 @@ async function detectKind() {
   $('#sbProject').appendChild(document.createTextNode(baseName(d) + ' · ' + label));
 }
 async function openProject(dir, restore) {
+  closeSide();
   for (const p of [...open.keys()]) closeTab(p, true);
   project = { dir, kind: 'other' };
   expanded.clear(); fileCache = null;
@@ -213,6 +214,7 @@ async function openProject(dir, restore) {
   if (restore && restore.tabs && restore.tabs.length) {
     for (const t of restore.tabs) if (await api.fs.exists(t)) await openFile(t, true);
     if (restore.active && open.has(restore.active)) await openFile(restore.active);
+    if (restore.side && open.has(restore.side)) await openToSide(restore.side);
   } else {
     if (window.Designer) await Designer.prepareProject(dir);
     const design = join(dir, 'nova.design.json');
@@ -245,6 +247,7 @@ async function renderTree() {
         else openFile(item.path);
       };
       n.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); treeMenu(e, item); };
+      if (!item.dir) { n.draggable = true; n.addEventListener('dragstart', (e) => e.dataTransfer.setData('application/x-nova-path', item.path)); }
       frag.appendChild(n);
       if (isOpen) await add(item.path, depth + 1);
     }
@@ -280,6 +283,7 @@ function treeMenu(e, item) {
     '-'
   ];
   if (!item.dir) items.push({ label: 'Open', icon: 'files', run: () => openFile(item.path) });
+  if (!item.dir && !IMAGE_EXT.test(item.path)) items.push({ label: 'Open to the side', icon: 'split', run: () => openToSide(item.path) });
   if (!item.dir && /\.html?$/i.test(item.path)) items.push({ label: 'Run this page', icon: 'play', run: () => runWeb(relPath(item.path)) });
   items.push({ label: 'Show in Explorer', icon: 'folderOpen', run: () => api.fs.reveal(item.path) });
   items.push({ label: 'Copy path', icon: 'copy', run: () => { api.copyText(item.path); toast('Path copied', 'ok', null, 1800); } });
@@ -371,12 +375,16 @@ function renderTabs() {
     t.innerHTML = (ent.kind === 'design' ? `<span class="ico" style="color:#5ee6c8">${ic('design')}</span>` : ent.kind === 'image' ? `<span class="ico" style="color:#c79bff">${ic('image')}</span>` : fileIcon(baseName(p))) + '<span class="nm"></span>';
     t.querySelector('.nm').textContent = ent.kind === 'design' ? 'Designer' : baseName(p);
     t.title = relPath(p);
+    if (p === side) t.classList.add('side');
+    t.draggable = true;
+    t.ondragstart = (e) => { e.dataTransfer.setData('application/x-nova-path', p); e.dataTransfer.effectAllowed = 'move'; };
     const x = el('button', 'x', ic('x')); x.setAttribute('aria-label', 'Close ' + baseName(p));
     x.onclick = (e) => { e.stopPropagation(); closeTab(p); };
     t.appendChild(x);
     t.onclick = () => openFile(p);
     t.onauxclick = (e) => { if (e.button === 1) closeTab(p); };
     t.oncontextmenu = (e) => { e.preventDefault(); menu(e, [
+      ...(ent.kind === 'text' ? [{ label: 'Open to the side', key: 'Ctrl+\\', icon: 'split', run: () => openToSide(p) }] : []),
       { label: 'Close', icon: 'x', run: () => closeTab(p) },
       { label: 'Close others', icon: 'x', run: () => [...open.keys()].filter((q) => q !== p).forEach((q) => closeTab(q)) },
       { label: 'Close all', icon: 'x', run: () => [...open.keys()].forEach((q) => closeTab(q)) },
@@ -387,6 +395,7 @@ function renderTabs() {
     box.appendChild(t);
     if (p === active) setTimeout(() => t.scrollIntoView({ block: 'nearest', inline: 'nearest' }), 0);
   }
+  renderSideHead();
   if (!active) { $('#editor').style.visibility = 'hidden'; $('#imageView').hidden = true; $('#designer').hidden = true; document.body.classList.remove('designing'); }
 }
 function closeTab(p, force) {
@@ -397,6 +406,7 @@ function closeTab(p, force) {
     ]).then(async (c) => { if (!c) return; if (c === 'save') await saveFile(p); closeTab(p, true); });
     return;
   }
+  if (p === side) closeSide();
   const ce = open.get(p); if (ce.model) ce.model.dispose(); open.delete(p);
   if (active === p) {
     active = [...open.keys()].pop() || null;
@@ -404,6 +414,107 @@ function closeTab(p, force) {
   }
   renderTabs(); saveSession();
 }
+// ---------------- split screen: a second editor on the right
+let editor2 = null, side = null, focusSide = false;
+function focusedPath() { return focusSide && side ? side : active; }
+function focusedEditor() { return focusSide && side && editor2 ? editor2 : editor; }
+function ensureEditor2() {
+  if (editor2) return editor2;
+  editor2 = monaco.editor.create($('#editor2'), { ...editorOptions(), model: null });
+  editor2.onDidFocusEditorText(() => { focusSide = true; $('#side').classList.add('focus'); updateStatusBar(); });
+  editor2.onDidChangeCursorPosition(() => { if (focusSide) updateStatusBar(); });
+  return editor2;
+}
+async function openToSide(p) {
+  if (!p) return;
+  if (!open.has(p)) await openFile(p, true);
+  const e = open.get(p);
+  if (!e) return;
+  if (e.kind !== 'text') return toast('Only code files can be opened in split screen.', 'info');
+  side = p;
+  ensureEditor2().setModel(e.model);
+  document.body.classList.add('split');
+  $('#side').hidden = false; $('#splitBar').hidden = false;
+  renderSideHead();
+  // keep a different file on the left if we can
+  if (active === p) { const other = [...open.keys()].find((q) => q !== p && open.get(q).kind === 'text'); if (other) await openFile(other); }
+  editor2.focus();
+  renderTabs(); saveSession();
+}
+function renderSideHead() {
+  if (!side) return;
+  $('#sideName').textContent = baseName(side) + (isDirty(side) ? ' •' : '');
+  $('#sideName').title = relPath(side);
+  $('#sideIco').innerHTML = fileIcon(baseName(side));
+}
+function closeSide() {
+  if (!side) return;
+  side = null; focusSide = false;
+  if (editor2) editor2.setModel(null);
+  document.body.classList.remove('split');
+  $('#side').hidden = true; $('#splitBar').hidden = true; $('#side').classList.remove('focus');
+  if (editor && active) editor.focus();
+  renderTabs(); saveSession();
+}
+async function swapSides() {
+  if (!side || !active) return;
+  const l = active, r = side;
+  side = l; editor2.setModel(open.get(l).model);
+  await openFile(r);
+  renderSideHead(); saveSession();
+}
+// For index.html open style.css (or the first .css / .js next to it); otherwise another open tab.
+async function companionFor(p) {
+  const others = [...open.keys()].filter((q) => q !== p && open.get(q).kind === 'text');
+  const dir = p.slice(0, Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')));
+  const want = /\.html?$/i.test(p) ? [/\.css$/i, /\.js$/i] : /\.css$/i.test(p) ? [/\.html?$/i, /\.js$/i] : /\.js$/i.test(p) ? [/\.html?$/i, /\.css$/i] : [];
+  for (const rx of want) {
+    const o = others.find((q) => rx.test(q)); if (o) return o;
+    try {
+      const items = await api.fs.list(dir);
+      const names = (items || []).map((it) => (typeof it === 'string' ? it : it.name)).filter(Boolean);
+      const pick = ['style.css', 'styles.css', 'main.css', 'index.html', 'script.js', 'main.js', 'app.js'].find((n) => rx.test(n) && names.includes(n)) || names.find((n) => rx.test(n));
+      if (pick) return join(dir, pick);
+    } catch {}
+  }
+  return others[0] || p;
+}
+async function toggleSplit() {
+  if (side) return closeSide();
+  if (!active || open.get(active).kind !== 'text') return toast('Open a code file first, then split.', 'info');
+  await openToSide(await companionFor(active));
+}
+(function setupSplitUI() {
+  $('#sideClose').onclick = closeSide;
+  $('#splitBtn').onclick = toggleSplit;
+  $('#sideSwap').onclick = swapSides;
+  const bar = $('#splitBar'), wrap = $('#editorWrap');
+  bar.onmousedown = (e) => {
+    e.preventDefault(); bar.classList.add('drag');
+    const r = wrap.getBoundingClientRect();
+    const mv = (ev) => { const f = Math.min(0.85, Math.max(0.15, (ev.clientX - r.left) / r.width)); wrap.style.setProperty('--split', f); };
+    const up = () => { bar.classList.remove('drag'); window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); saveSettings({ splitRatio: parseFloat(wrap.style.getPropertyValue('--split')) || 0.5 }); };
+    window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
+  };
+  bar.ondblclick = () => { wrap.style.setProperty('--split', 0.5); saveSettings({ splitRatio: 0.5 }); };
+  // drag a tab (or a file from the explorer) onto the right half of the editor
+  const drop = $('#dropSide');
+  const pathFrom = (e) => e.dataTransfer.getData('application/x-nova-path');
+  wrap.addEventListener('dragover', (e) => {
+    if (![...e.dataTransfer.types].includes('application/x-nova-path')) return;
+    e.preventDefault();
+    const r = wrap.getBoundingClientRect();
+    drop.hidden = false; drop.classList.toggle('near', e.clientX > r.left + r.width / 2);
+  });
+  wrap.addEventListener('dragleave', (e) => { if (!wrap.contains(e.relatedTarget)) drop.hidden = true; });
+  wrap.addEventListener('drop', (e) => {
+    const p = pathFrom(e); drop.hidden = true; if (!p) return;
+    e.preventDefault();
+    const r = wrap.getBoundingClientRect();
+    if (e.clientX > r.left + r.width / 2) openToSide(p); else openFile(p);
+  });
+  document.addEventListener('dragend', () => (drop.hidden = true));
+})();
 async function saveFile(p, quiet) {
   const e = open.get(p); if (!e || e.kind !== 'text') return;
   const ver = e.model.getAlternativeVersionId();
@@ -415,13 +526,14 @@ async function saveFile(p, quiet) {
   livePreview();
   gitSoon();
 }
-async function saveActive() { if (active) await saveFile(active); }
+async function saveActive() { const p = focusedPath(); if (p) await saveFile(p); }
 async function saveAll(quiet) { for (const p of open.keys()) if (isDirty(p)) await saveFile(p, true); if (!quiet) setStatus('All files saved'); }
 const gitSoon = debounce(() => window.GitView && GitView.refresh(), 1500);
 const autoTimers = {};
 function autoSave(p) { clearTimeout(autoTimers[p]); autoTimers[p] = setTimeout(() => { if (open.has(p) && isDirty(p)) saveFile(p, true); }, 600); }
 function updateWelcome() { $('#welcome').style.display = active ? 'none' : 'flex'; }
 function updateStatusBar() {
+  if (focusSide && side && editor2) { const pos = editor2.getPosition(); $('#sbPos').textContent = pos ? 'Ln ' + pos.lineNumber + ', Col ' + pos.column : ''; $('#sbLang').textContent = langFor(side) + ' · right'; return; }
   if (!active || !editor || open.get(active).kind !== 'text') { $('#sbPos').textContent = ''; $('#sbLang').textContent = active && open.get(active) ? { image: 'image', design: 'designer' }[open.get(active).kind] || '' : ''; return; }
   const pos = editor.getPosition();
   $('#sbPos').textContent = pos ? 'Ln ' + pos.lineNumber + ', Col ' + pos.column : '';
@@ -429,7 +541,7 @@ function updateStatusBar() {
 }
 const saveSession = debounce(() => {
   if (!project) return;
-  saveSettings({ session: { dir: project.dir, tabs: [...open.keys()], active } });
+  saveSettings({ session: { dir: project.dir, tabs: [...open.keys()], active, side } });
 }, 500);
 
 // ---------------- preview
@@ -755,8 +867,12 @@ function commands() {
     { label: 'Save', key: 'Ctrl+S', icon: 'save', run: saveActive },
     { label: 'Save all', key: 'Ctrl+Shift+S', icon: 'save', run: () => saveAll() },
     { label: 'Close tab', key: 'Ctrl+W', icon: 'x', run: () => active && closeTab(active) },
+    { label: 'Split editor (two files side by side)', key: 'Ctrl+\\', icon: 'split', run: toggleSplit },
+    { label: 'Split: HTML + CSS', icon: 'split', run: async () => { if (!project) return; const h = join(project.dir, 'index.html'); if (!(await api.fs.exists(h))) return toast('No index.html in this project.', 'info'); await openFile(h); await openToSide(await companionFor(h)); } },
+    { label: 'Split: swap sides', icon: 'swap', run: swapSides },
+    { label: 'Split: close', icon: 'x', run: closeSide },
     { label: 'Search in project', key: 'Ctrl+Shift+F', icon: 'search', run: () => showView('search') },
-    { label: 'Format document', key: 'Shift+Alt+F', icon: 'edit', run: () => editor && editor.getAction('editor.action.formatDocument').run() },
+    { label: 'Format document', key: 'Shift+Alt+F', icon: 'edit', run: () => focusedEditor() && focusedEditor().getAction('editor.action.formatDocument').run() },
     { label: 'Toggle sidebar', key: 'Ctrl+B', icon: 'files', run: () => document.body.classList.toggle('hide-sidebar') },
     { label: 'Toggle terminal', key: 'Ctrl+`', icon: 'terminal', run: () => saveSettings({ showTerminal: !settings.showTerminal }) },
     { label: 'Toggle live preview', icon: 'eye', run: () => { saveSettings({ showPreview: !settings.showPreview }); refreshPreview(); } },
@@ -961,7 +1077,8 @@ document.addEventListener('keydown', (e) => {
   if (c && !s && k === 's') return act(saveActive);
   if (c && !s && k === 'o') return act(openFolder);
   if (c && !s && k === 'n') return act(() => newFile());
-  if (c && !s && k === 'w') return act(() => active && closeTab(active));
+  if (c && !s && k === 'w') return act(() => { const p = focusedPath(); if (p) closeTab(p); });
+  if (c && !s && (k === '\\' || e.code === 'Backslash')) return act(toggleSplit);
   if (c && !s && k === 'b') return act(() => document.body.classList.toggle('hide-sidebar'));
   if (c && k === '`') return act(() => saveSettings({ showTerminal: !settings.showTerminal }));
   if (c && k === ',') return act(openSettings);
@@ -1259,6 +1376,17 @@ function setupCodeHelpers() {
   }
 }
 
+function editorOptions() {
+  return {
+      automaticLayout: true, fontSize: settings.fontSize,
+      fontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace', fontLigatures: true,
+      minimap: { enabled: settings.minimap }, wordWrap: settings.wordWrap ? 'on' : 'off',
+      smoothScrolling: true, cursorSmoothCaretAnimation: 'on', cursorBlinking: 'smooth', roundedSelection: true,
+      bracketPairColorization: { enabled: true }, guides: { bracketPairs: true }, linkedEditing: true,
+      padding: { top: 14 }, renderLineHighlight: 'all', overviewRulerBorder: false, hideCursorInOverviewRuler: true, scrollBeyondLastLine: false, stickyScroll: { enabled: true },
+      theme: settings.theme === 'Light' ? 'nova-light' : 'nova-dark'
+  };
+}
 // ---------------- start
 (async () => {
   settings = await api.settings.get();
@@ -1275,15 +1403,9 @@ function setupCodeHelpers() {
       'editorOverviewRuler.background': '#00000000', 'editorOverviewRuler.border': '#00000000', 'scrollbar.shadow': '#00000000', 'minimapSlider.background': '#ffffff10' };
     monaco.editor.defineTheme('nova-dark', { base: 'vs-dark', inherit: true, rules: [{ token: 'comment', foreground: '8b91a8', fontStyle: 'italic' }], colors: base });
     monaco.editor.defineTheme('nova-light', { base: 'vs', inherit: true, rules: [], colors: { ...base, 'editor.lineHighlightBackground': '#0000000a', 'scrollbarSlider.background': '#00000018', 'minimapSlider.background': '#00000010' } });
-    editor = monaco.editor.create($('#editor'), {
-      model: null, automaticLayout: true, fontSize: settings.fontSize,
-      fontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace', fontLigatures: true,
-      minimap: { enabled: settings.minimap }, wordWrap: settings.wordWrap ? 'on' : 'off',
-      smoothScrolling: true, cursorSmoothCaretAnimation: 'on', cursorBlinking: 'smooth', roundedSelection: true,
-      bracketPairColorization: { enabled: true }, guides: { bracketPairs: true }, linkedEditing: true,
-      padding: { top: 14 }, renderLineHighlight: 'all', overviewRulerBorder: false, hideCursorInOverviewRuler: true, scrollBeyondLastLine: false, stickyScroll: { enabled: true },
-      theme: settings.theme === 'Light' ? 'nova-light' : 'nova-dark'
-    });
+    editor = monaco.editor.create($('#editor'), { ...editorOptions(), model: null });
+    editor.onDidFocusEditorText(() => { focusSide = false; $('#side').classList.remove('focus'); updateStatusBar(); });
+    $('#editorWrap').style.setProperty('--split', settings.splitRatio || 0.5);
     editor.onDidChangeCursorPosition(updateStatusBar);
     setupCodeHelpers();
     renderTabs();
