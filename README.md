@@ -91,6 +91,9 @@ Made by **Vakaris Jonas Jankauskas**.
 
 ## Changes
 
+### 1.1.2
+- Android emulator install no longer stops at the licence step on Windows (the Android tools now run straight through Java).
+
 ### 1.1.1
 - Android emulator install works on Windows when the user folder or Nova's folder has a space in its name (found while testing on a real PC).
 

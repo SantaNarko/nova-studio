@@ -28,6 +28,14 @@ module.exports = function setupAndroid({ app, ipcMain, net, getWin }) {
     const mac = path.join(jdkRoot(), dir, 'Contents', 'Home');
     return fs.existsSync(mac) ? mac : path.join(jdkRoot(), dir);
   }
+  // Runs sdkmanager / avdmanager straight through Java (no .bat / shell script in between:
+  // on Windows cmd.exe does not pass the licence answers through, and paths with spaces break).
+  function javaTool(name) {
+    const home = path.join(sdkRoot(), 'cmdline-tools', 'latest');
+    const main = name === 'sdkmanager' ? 'com.android.sdklib.tool.sdkmanager.SdkManagerCli' : 'com.android.sdklib.tool.AvdManagerCli';
+    const prop = name === 'sdkmanager' ? '-Dcom.android.sdklib.toolsdir=' : '-Dcom.android.sdkmanager.toolsdir=';
+    return { file: path.join(javaHome(), 'bin', exe('java')), pre: [prop + home, '-classpath', path.join(home, 'lib', name + '-classpath.jar'), main] };
+  }
   const tools = () => ({
     sdkmanager: path.join(sdkRoot(), 'cmdline-tools', 'latest', 'bin', bat('sdkmanager')),
     avdmanager: path.join(sdkRoot(), 'cmdline-tools', 'latest', 'bin', bat('avdmanager')),
@@ -102,11 +110,10 @@ module.exports = function setupAndroid({ app, ipcMain, net, getWin }) {
   }
   // Runs an SDK tool. `answers` is typed into it (for licence questions).
   function tool(file, args, answers, quiet) {
+    const name = path.basename(file).replace(/\.bat$/i, '');
+    if (name === 'sdkmanager' || name === 'avdmanager') { const j = javaTool(name); file = j.file; args = [...j.pre, ...args]; }
     return new Promise((res, rej) => {
-      // .bat tools need cmd.exe; quote everything because Nova's folder has a space in its name
-      const viaCmd = WIN && /\.bat$/i.test(file);
-      const q = (a) => '"' + String(a).replace(/"/g, '') + '"';
-      const p = viaCmd ? spawn(q(file), args.map(q), { env: env(), windowsHide: true, shell: true, windowsVerbatimArguments: true }) : spawn(file, args, { env: env(), windowsHide: true });
+      const p = spawn(file, args, { env: env(), windowsHide: true });
       let tail = '';
       const onData = (d) => {
         const s = d.toString();
@@ -119,7 +126,7 @@ module.exports = function setupAndroid({ app, ipcMain, net, getWin }) {
       if (answers) { p.stdin.write(answers); }
       p.stdin.end();
       p.on('error', rej);
-      p.on('close', (c) => (c === 0 ? res(tail) : rej(new Error(path.basename(file) + ' failed (code ' + c + '): ' + tail.trim().split('\n').pop()))));
+      p.on('close', (c) => (c === 0 ? res(tail) : rej(new Error(name + ' failed (code ' + c + '): ' + tail.trim().split('\n').pop()))));
     });
   }
 
