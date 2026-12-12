@@ -8,6 +8,7 @@ Nova Studio is a glassy, friendly app studio. Write code or build screens by dra
 
 ## Features
 
+- **Split screen**: two files side by side in one window – for example `index.html` on the left and `style.css` on the right. Press `Ctrl+\`, click the split button, or drag a tab to the right half.
 - **Code editor**: the same editor engine as VS Code, with Emmet (`ul>li*3` + Tab), ready-made snippets, search in all files, `Ctrl+P` to open files and `Ctrl+Shift+P` for all commands.
 - **Visual designer**: drag headings, buttons, cards, counters, switches, sliders, to-do lists and a tab bar onto a phone. Build several screens, use templates (login, profile, list, settings) and buttons that open other screens. No code needed.
 - **Live preview**: iPhone, Android, tablet and desktop sizes. **Inspect** jumps from anything in the preview to its code.
@@ -21,6 +22,8 @@ Nova Studio is a glassy, friendly app studio. Write code or build screens by dra
 - **Publish to GitHub**: share a project and make a release people can download.
 - **Make it yours**: glass, dark or light theme, any accent colour, window buttons left (Mac) or right (Windows), interface size, and more.
 - **Flutter**: one-click install, then build Flutter apps too.
+- **Android emulator**: one click installs a real Android 15 phone on your screen (about 5 GB). Open your website on it, install your `.apk`, take screenshots. Flutter apps run on it, and Flutter `.apk` builds work on your own computer. A phone plugged in with USB debugging works too.
+- **Android OS projects**: make your own Android system (AOSP) – name, version, brand, phone model, language, time zone, accent colour, wallpaper, boot animation and preinstalled apps – then build it and run it in the emulator. Needs Linux (on Windows: WSL with Ubuntu), 16 GB RAM or more (32–64 GB recommended) and 300–400 GB free space; the first build takes hours. Nova checks your computer first and tells you what is missing.
 
 ## Install
 
@@ -87,6 +90,12 @@ The Mac `.dmg` and Linux `.AppImage` / `.deb` are built automatically on GitHub'
 Made by **Vakaris Jonas Jankauskas**.
 
 ## Changes
+
+### 1.1.0
+- Split screen: two files side by side (`Ctrl+\`, the split button, "Open to the side", or drag a tab). For `index.html` it opens your CSS automatically. Drag the line between them to resize, swap sides, and it is remembered with your project.
+- Android emulator: one-click install (Java 17, Android SDK, emulator, Android 15, a Pixel-sized virtual phone). Run your website on Android, install `.apk` files, screenshots. Target **Android** + **Run** opens your site on the phone.
+- New project type **Android OS**: your own Android with your name, wallpaper, boot animation, language and apps. Build it (Linux or WSL) and run it in the emulator.
+- Flutter Android builds use Nova's Android SDK when it is installed.
 
 ### 1.0.2
 - Nova Studio tells you when a new version is out (Settings → Updates, or **Check for updates** in Ctrl+Shift+P).

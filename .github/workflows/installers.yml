@@ -16,6 +16,41 @@ env:
   IGNORE: '^/(out|outx|dist|packaging|installer\.nsi|assets/rcedit-x64\.exe|assets/icon\.icns|README\.md|\.gitignore|LICENSE|\.github)'
 
 jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci
+      - name: Build Nova Studio.exe
+        shell: bash
+        run: |
+          V=$(node -p "require('./package.json').version"); echo "V=$V" >> $GITHUB_ENV
+          npx @electron/packager . "Nova Studio" --platform=win32 --arch=x64 --electron-version=$ELECTRON --out=outw --overwrite --asar \
+            --icon=assets/icon.ico --ignore="$IGNORE" --app-version=$V --win32metadata.CompanyName="Vakaris Jonas Jankauskas" --win32metadata.ProductName="Nova Studio"
+          mkdir -p out dist
+          rm -rf out/NovaStudio && mv "outw/Nova Studio-win32-x64" out/NovaStudio
+      - name: Make the installer (NSIS)
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 installer.nsi
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-ChildItem dist
+      - name: Check that it opens
+        shell: pwsh
+        run: |
+          $p = Start-Process "out\NovaStudio\Nova Studio.exe" -PassThru
+          Start-Sleep 15
+          if ($p.HasExited) { Write-Error "Nova Studio did not start"; exit 1 } else { "Nova Studio is running"; Stop-Process -Id $p.Id -Force }
+      - name: Add to the release
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp "dist/Nova Studio Setup $V.exe" "Nova.Studio.Setup.$V.exe"
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "Nova Studio $V" --notes "Nova Studio $V"
+          gh release upload "v$V" "Nova.Studio.Setup.$V.exe" --clobber
+
   mac:
     runs-on: macos-latest
     steps:

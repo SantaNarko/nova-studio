@@ -28,6 +28,7 @@ const TEMPLATES = [
   { id: 'landing', name: 'Landing page', desc: 'A good-looking website to show something off.', icon: 'layout', color: '#c79bff' },
   { id: 'game', name: 'Mini game', desc: 'A canvas game you can play right away.', icon: 'gamepad', color: '#ffb86b' },
   { id: 'visual', name: 'Visual app', desc: 'Build by dragging blocks onto the phone. No code needed.', icon: 'design', color: '#5ee6c8' },
+  { id: 'androidos', name: 'Android OS', desc: 'Your own Android system: name, wallpaper, boot animation and apps.', icon: 'android', color: '#3ddc84' },
   { id: 'flutter', name: 'Flutter app', desc: 'One code for iPhone, Android, Windows, Linux and Mac.', icon: 'flutter', color: '#4fc3f7' },
   { id: 'empty', name: 'Empty project', desc: 'Start from nothing.', icon: 'blank', color: '#a3a9be' }
 ];
@@ -149,7 +150,7 @@ function renderTargets() {
     box.appendChild(b);
   });
   const t = TARGETS.find((x) => x.id === target);
-  $('#buildLabel').textContent = 'Build ' + t.out;
+  $('#buildLabel').textContent = project && project.kind === 'aosp' ? 'Build Android OS' : 'Build ' + t.out;
   $('#sbTarget').textContent = 'Target: ' + t.label;
 }
 
@@ -193,8 +194,9 @@ api.flutter.onProgress((m) => term(m, /^Error/.test(m) ? 'err' : 'dim'));
 async function detectKind() {
   if (!project) return;
   const d = project.dir;
-  project.kind = (await api.fs.exists(join(d, 'pubspec.yaml'))) ? 'flutter' : (await api.fs.exists(join(d, 'index.html'))) ? 'web' : 'other';
-  const label = { flutter: 'Flutter', web: 'Web', other: 'Project' }[project.kind];
+  project.kind = (await api.fs.exists(join(d, 'nova-os.json'))) ? 'aosp' : (await api.fs.exists(join(d, 'pubspec.yaml'))) ? 'flutter' : (await api.fs.exists(join(d, 'index.html'))) ? 'web' : 'other';
+  const label = { flutter: 'Flutter', web: 'Web', aosp: 'Android OS', other: 'Project' }[project.kind];
+  renderTargets();
   $('#sbProject').innerHTML = ic('folder');
   $('#sbProject').appendChild(document.createTextNode(baseName(d) + ' · ' + label));
 }
@@ -218,10 +220,11 @@ async function openProject(dir, restore) {
   } else {
     if (window.Designer) await Designer.prepareProject(dir);
     const design = join(dir, 'nova.design.json');
-    const first = (await api.fs.exists(design)) ? design : project.kind === 'flutter' ? join(join(dir, 'lib'), 'main.dart') : project.kind === 'web' ? join(dir, 'index.html') : null;
+    const first = project.kind === 'aosp' ? join(dir, 'README.md') : (await api.fs.exists(design)) ? design : project.kind === 'flutter' ? join(join(dir, 'lib'), 'main.dart') : project.kind === 'web' ? join(dir, 'index.html') : null;
     if (first && await api.fs.exists(first)) await openFile(first);
   }
   await detectKind();
+  if (project.kind === 'aosp') toast('Android OS project', 'info', { label: 'Open settings', run: openOs }, 8000);
   updateWelcome(); refreshPreview(); saveSession();
   setStatus('Ready');
   showView('explorer');
@@ -712,6 +715,13 @@ async function newProject(kind) {
   if (/[\\/:*?"<>|]/.test(name)) return toast('A name cannot contain \\ / : * ? " < > |', 'err');
   const parent = await api.fs.pickParent();
   if (!parent) return;
+  if (kind === 'androidos') {
+    const r = await api.aosp.create(parent, name);
+    if (r.error) return toast(r.error, 'err');
+    await openProject(r.dir);
+    toast('Android OS project "' + name + '" created', 'ok');
+    return openOs();
+  }
   if (kind === 'flutter') {
     run('flutter create --org com.novastudio ' + name, parent, (code) => { if (code === 0) openProject(join(parent, name)); });
   } else {
@@ -761,12 +771,16 @@ function runWeb(file) {
 async function doRun() {
   if (needProject()) return;
   await saveAll(true);
+  if (project.kind === 'aosp') return osRun();
+  if (project.kind === 'aosp') return osRun();
+  if (target === 'apk' && (project.kind === 'web' || previewFile())) return droidWeb();
   if (project.kind === 'web' || previewFile()) return runWeb();
   if (project.kind === 'flutter') {
     if (needFlutter()) return;
     const dev = { web: 'chrome', apk: '', ipa: null, mac: null, linux: 'linux', exe: 'windows' }[target];
     if (dev === null) return toast('iPhone and Mac apps can\'t run on Windows. Use Build to make them in the cloud.', 'info');
     if (dev === 'windows' && settings.platform !== 'win32') return toast('Windows apps can only run on Windows.', 'err');
+    if (target === 'apk' && !(await ensurePhone())) return;
     return run('flutter run' + (dev ? ' -d ' + dev : ''));
   }
   toast('This project has nothing to run yet. Add an index.html or use the terminal.', 'info');
@@ -775,6 +789,7 @@ async function doBuild() {
   if (needProject()) return;
   await saveAll(true);
   if (window.Designer) await Designer.flush();
+  if (project.kind === 'aosp') return osBuild();
   if (project.kind !== 'other' && (target === 'ipa' || (target === 'apk' && project.kind === 'web') || (target === 'mac' && project.kind === 'flutter'))) return cloudBuild([target]);
   if (project.kind === 'flutter') return buildFlutter();
   if (project.kind === 'web') return buildWeb();
@@ -831,6 +846,9 @@ async function checkTools() {
   const line = (ok, text) => { const d = el('div'); d.textContent = (ok ? '✓ ' : '○ ') + text; d.style.color = ok ? '' : 'var(--muted)'; info.appendChild(d); };
   line(!!flutterOk, flutterOk ? 'Flutter ready' : 'Flutter not installed');
   line(!!git, git ? 'Git ready' : 'Git not installed');
+  const ds = await api.android.status();
+  line(ds.ready, ds.ready ? 'Android emulator ready' : 'Android emulator not installed');
+  const da = el('a'); da.textContent = ds.ready ? 'Open Android emulator' : 'Set up Android emulator'; da.onclick = openDroid; info.appendChild(da);
   if (!git) {
     const a = el('a'); a.textContent = 'Get Git (Flutter needs it)';
     a.onclick = () => api.openExternal(settings.platform === 'win32' ? 'https://git-scm.com/download/win' : 'https://git-scm.com/downloads');
@@ -852,6 +870,260 @@ async function installFlutter() {
   if (r.ok) { term('Setting up Flutter for the first time…\n', 'cmd'); run('flutter --version', null, () => { checkTools(); setStatus('Flutter ready'); toast('Flutter is ready!', 'ok'); }); }
   else { setStatus('Flutter install failed', 'error'); toast('Flutter install failed: ' + r.error, 'err'); checkTools(); }
 }
+
+
+// ---------------- Android emulator
+let droidBusy = false, droidSt = null;
+api.android.onProgress((m) => term(m, /^✗/.test(m) ? 'err' : /^✓/.test(m) ? 'ok' : /^Step|^Starting/.test(m) ? 'cmd' : 'dim'));
+async function droidRefresh() {
+  droidSt = await api.android.status();
+  const st = droidSt;
+  const row = (ok, text) => `<div class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '○'} ${text}</div>`;
+  $('#droidSteps').innerHTML = row(st.java, 'Java 17') + row(st.cmdline, 'Android tools') + row(st.emulator && st.adb, 'Emulator + adb') + row(st.image, 'Android 15 system') + row(st.avd, 'Virtual phone "Nova Phone"') + row(st.freeGB === null || st.freeGB >= 8, 'Free space: ' + (st.freeGB ?? '?') + ' GB');
+  const devs = st.ready || st.adb ? await api.android.devices() : [];
+  const list = Array.isArray(devs) ? devs : [];
+  $('#droidDevices').textContent = list.length ? 'Running: ' + list.map((d) => d.model + (d.emulator ? ' (emulator)' : ' (USB phone)')).join(', ') : (st.ready ? 'No phone running yet.' : '');
+  const running = list.length > 0;
+  $('#droidInstall').hidden = st.ready;
+  $('#droidInstall').disabled = droidBusy;
+  $('#droidInstall').lastChild.textContent = droidBusy ? 'Installing… (see terminal)' : 'Install Android emulator';
+  $('#droidStart').hidden = !st.ready || running;
+  $('#droidStart').disabled = droidBusy;
+  for (const id of ['droidStop']) $('#' + id).hidden = !list.some((d) => d.emulator);
+  for (const id of ['droidWeb', 'droidApk', 'droidShot']) $('#' + id).hidden = !running;
+  $('#droidNote').textContent = st.ready ? 'Tip: a phone plugged in with USB debugging on works here too.' : 'Needs about 8 GB free. On Windows, "Windows Hypervisor Platform" must be turned on for the emulator to be fast.';
+  return st;
+}
+async function openDroid() { $('#droidModal').hidden = false; await droidRefresh(); }
+async function droidInstall() {
+  if (droidBusy) return;
+  droidBusy = true; showTerminal(); droidRefresh();
+  setStatus('Installing the Android emulator…', 'busy');
+  toast('Installing the Android emulator (~5 GB). You can keep working.', 'info');
+  const r = await api.android.install({});
+  droidBusy = false;
+  if (r.error) { setStatus('Android install failed', 'error'); toast('Android install failed: ' + r.error, 'err'); }
+  else { setStatus('Android emulator ready'); toast('Android emulator installed!', 'ok', { label: 'Start', run: droidStart }); checkTools(); }
+  droidRefresh();
+}
+async function droidStart(opts) {
+  if (droidBusy) return;
+  droidBusy = true; showTerminal(); droidRefresh();
+  setStatus('Starting Android…', 'busy');
+  const r = await api.android.start(opts || {});
+  droidBusy = false;
+  if (r.error) { setStatus('Android did not start', 'error'); toast(r.error, 'err'); }
+  else setStatus('Android is running');
+  droidRefresh();
+  return !r.error;
+}
+async function ensurePhone() {
+  const devs = await api.android.devices();
+  if (Array.isArray(devs) && devs.length) return true;
+  const st = await api.android.status();
+  if (!st.ready) { openDroid(); toast('Install the Android emulator first.', 'info'); return false; }
+  return droidStart();
+}
+async function droidWeb() {
+  if (needProject()) return;
+  if (!previewFile()) return toast('Open a web project or an .html file first.', 'info');
+  if (!(await ensurePhone())) return;
+  await saveAll(true);
+  const port = await api.preview.root(project.dir);
+  const file = previewFile();
+  const r = await api.android.openUrl('http://127.0.0.1:' + port + '/' + (file === 'index.html' ? '' : file.split('/').map(encodeURIComponent).join('/')));
+  if (r.error) toast(r.error, 'err'); else { term('📱 Opened ' + r.url + ' on Android\n', 'ok'); setStatus('Open on Android'); }
+}
+async function droidApk(file) {
+  if (!(await ensurePhone())) return;
+  let apk = typeof file === 'string' ? file : null;
+  if (!apk && project) apk = await api.android.findApk(project.dir);
+  if (!apk) {
+    const picked = await api.fs.pickFiles(project ? join(project.dir, 'build') : undefined);
+    apk = (picked || []).find((f) => /\.apk$/i.test(f));
+  }
+  if (!apk) return toast('No .apk yet. Build one first (target Android → Build).', 'info');
+  const cfg = project ? await getAppCfg().catch(() => ({})) : {};
+  showTerminal();
+  const r = await api.android.installApk(apk, cfg && cfg.id);
+  if (r.error) toast(r.error, 'err'); else toast('App installed on Android', 'ok');
+}
+async function droidShot() {
+  const r = await api.android.screenshot();
+  if (r.error) return toast(r.error, 'err');
+  toast('Screenshot saved', 'ok', { label: 'Show', run: () => api.fs.reveal(r.file) });
+}
+$('#droidClose').onclick = () => ($('#droidModal').hidden = true);
+$('#droidInstall').onclick = droidInstall;
+$('#droidStart').onclick = () => droidStart();
+$('#droidStop').onclick = async () => { await api.android.stop(); setTimeout(droidRefresh, 1500); };
+$('#droidWeb').onclick = droidWeb;
+$('#droidApk').onclick = () => droidApk();
+$('#droidShot').onclick = droidShot;
+
+
+// ---------------- Android OS (AOSP) projects
+let osCfg = null, osWpImg = null, osAnim = 0, osCheckRes = null;
+const OS_W = 1080, OS_H = 2400, OS_FPS = 30, OS_FRAMES = 30;
+function osCfgPath() { return join(project.dir, 'nova-os.json'); }
+async function osLoad() { const r = await api.fs.read(osCfgPath()); osCfg = JSON.parse(r.text); return osCfg; }
+function hexA(hex, a) { const n = parseInt((hex || '#5ee6c8').slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+function drawBoot(ctx, w, h, t, c) {
+  ctx.fillStyle = c.background || '#05070a'; ctx.fillRect(0, 0, w, h);
+  const cx = w / 2, cy = h * 0.46, k = w / 1080;
+  const pulse = 0.5 + 0.5 * Math.sin(t * Math.PI * 2);
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 520 * k);
+  g.addColorStop(0, hexA(c.accent, 0.22 + 0.18 * pulse)); g.addColorStop(1, hexA(c.accent, 0));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const text = (c.bootText || c.name || 'Android').slice(0, 24);
+  let fs = 150 * k; ctx.font = `800 ${fs}px "Segoe UI", system-ui, sans-serif`;
+  while (ctx.measureText(text).width > w * 0.84 && fs > 30) { fs -= 6 * k; ctx.font = `800 ${fs}px "Segoe UI", system-ui, sans-serif`; }
+  ctx.shadowColor = c.accent; ctx.shadowBlur = (30 + 40 * pulse) * k;
+  ctx.fillStyle = '#ffffff'; ctx.fillText(text, cx, cy);
+  ctx.restore();
+  // spinner
+  const r = 46 * k, sy = cy + 260 * k, a0 = t * Math.PI * 2;
+  ctx.lineWidth = 9 * k; ctx.lineCap = 'round';
+  ctx.strokeStyle = hexA(c.accent, 0.18); ctx.beginPath(); ctx.arc(cx, sy, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = c.accent; ctx.beginPath(); ctx.arc(cx, sy, r, a0, a0 + Math.PI * 0.6); ctx.stroke();
+  ctx.fillStyle = hexA('#ffffff', 0.45); ctx.textAlign = 'center';
+  ctx.font = `500 ${34 * k}px "Segoe UI", system-ui, sans-serif`;
+  ctx.fillText('v' + (c.version || '1.0'), cx, h - 140 * k);
+}
+function drawWallpaper(ctx, w, h, c) {
+  if (osWpImg) {
+    const s = Math.max(w / osWpImg.naturalWidth, h / osWpImg.naturalHeight);
+    const iw = osWpImg.naturalWidth * s, ih = osWpImg.naturalHeight * s;
+    ctx.drawImage(osWpImg, (w - iw) / 2, (h - ih) / 2, iw, ih);
+    return;
+  }
+  const k = w / 1080;
+  ctx.fillStyle = c.background || '#05070a'; ctx.fillRect(0, 0, w, h);
+  const blob = (x, y, r, a) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, hexA(c.accent, a)); g.addColorStop(1, hexA(c.accent, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); };
+  blob(w * 0.15, h * 0.2, 900 * k, 0.55); blob(w * 0.9, h * 0.62, 800 * k, 0.35); blob(w * 0.4, h * 1.02, 900 * k, 0.4);
+  ctx.strokeStyle = hexA('#ffffff', 0.05); ctx.lineWidth = 2 * k;
+  for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.arc(w * 0.5, h * 0.55, (180 + i * 120) * k, 0, Math.PI * 2); ctx.stroke(); }
+}
+function osReadForm() {
+  const v = (id) => $('#' + id).value.trim();
+  Object.assign(osCfg, { name: v('osName') || osCfg.name, version: v('osVersion') || '1.0', brand: v('osBrand') || v('osName'), model: v('osModel') || v('osName') + ' Phone',
+    manufacturer: v('osBrand') || v('osName'), language: v('osLang'), timezone: v('osTz'), accent: v('osAccent'), background: v('osBg'), bootText: v('osBoot') || v('osName') });
+}
+function osPreview() {
+  if (!osCfg || $('#osModal').hidden) { cancelAnimationFrame(osAnim); return; }
+  osReadForm();
+  const bc = $('#osBootCv').getContext('2d');
+  drawBoot(bc, 270, 600, (performance.now() / 1500) % 1, osCfg);
+  drawWallpaper($('#osWpCv').getContext('2d'), 270, 600, osCfg);
+  osAnim = requestAnimationFrame(osPreview);
+}
+function osRenderApps() {
+  const box = $('#osApps'); box.innerHTML = '';
+  if (!osCfg.apps.length) { box.appendChild(el('div', 'muted small', 'No extra apps. Add .apk files (for example apps you built with Nova Studio).')); return; }
+  osCfg.apps.forEach((a, i) => {
+    const row = el('div', 'app', ic('phone') + '<span></span>');
+    row.querySelector('span').textContent = a.name + '  ·  ' + a.file;
+    const x = el('button', '', ic('x')); x.title = 'Remove'; x.onclick = () => { osCfg.apps.splice(i, 1); osRenderApps(); };
+    row.appendChild(x); box.appendChild(row);
+  });
+}
+async function osRenderCheck() {
+  const box = $('#osCheck');
+  box.innerHTML = '<span class="muted small">Checking your computer…</span>';
+  const r = osCheckRes = await api.aosp.check();
+  box.innerHTML = '';
+  const line = (cls, t) => box.appendChild(el('div', cls, t));
+  if (r.ramGB) line('muted', `Builds on ${r.where}: ${r.ramGB} GB memory · ${r.cores} CPU cores · ${r.freeGB ?? '?'} GB free`);
+  for (const p of r.problems || []) line('bad', '✗ ' + p);
+  for (const w of r.warnings || []) line('warn', '⚠ ' + w);
+  if (r.canBuild) line('good', '✓ This computer can build Android. The first build takes 3–8 hours and downloads ~100 GB.');
+  const fixes = el('div', 'fixes');
+  const fx = (label, fn) => { const b = el('button', 'btn', label); b.onclick = fn; fixes.appendChild(b); };
+  if (r.fix === 'wsl' || r.fix === 'ubuntu') fx('Install WSL + Ubuntu', async () => { await api.aosp.fix('wsl'); toast('Windows will ask for permission. Restart the computer when it is done, then open Ubuntu once to make a user.', 'info', null, 12000); });
+  if (r.fixRam) fx('Let WSL use more memory', async () => { const x = await api.aosp.fix('ram', r.fixRam); if (x.ok) { toast('WSL can now use ' + x.memory + ' GB.', 'ok'); osRenderCheck(); } else toast(x.error, 'err'); });
+  if (settings.platform === 'win32' && r.wsl && r.wsl.installed) fx('Open Ubuntu terminal', () => api.aosp.fix('terminal'));
+  if (fixes.children.length) box.appendChild(fixes);
+}
+async function openOs() {
+  if (needProject()) return;
+  if (project.kind !== 'aosp') return toast('This is not an Android OS project. Make one with New project → Android OS.', 'info');
+  await osLoad();
+  osCfg.apps = osCfg.apps || [];
+  const set = (id, v) => ($('#' + id).value = v || '');
+  set('osName', osCfg.name); set('osVersion', osCfg.version); set('osBrand', osCfg.brand); set('osModel', osCfg.model);
+  set('osLang', osCfg.language || 'lt-LT'); set('osTz', osCfg.timezone || 'Europe/Vilnius');
+  set('osAccent', osCfg.accent || '#5ee6c8'); set('osBg', osCfg.background || '#05070a'); set('osBoot', osCfg.bootText || osCfg.name);
+  await osLoadWallpaper();
+  osRenderApps();
+  $('#osMsg').textContent = '';
+  $('#osModal').hidden = false;
+  cancelAnimationFrame(osAnim); osPreview();
+  osRenderCheck();
+}
+async function osLoadWallpaper() {
+  osWpImg = null; $('#osWpName').textContent = 'made from your colours';
+  if (!osCfg.wallpaper) return;
+  const url = await api.aosp.readImage(project.dir, osCfg.wallpaper);
+  if (!url) return;
+  await new Promise((res) => { const im = new Image(); im.onload = () => { osWpImg = im; res(); }; im.onerror = res; im.src = url; });
+  $('#osWpName').textContent = osCfg.wallpaper;
+}
+const b64 = (cv) => cv.toDataURL('image/png').split(',')[1];
+async function osSave(quiet) {
+  if (!osCfg) await osLoad();
+  if (!$('#osModal').hidden) osReadForm();
+  await api.fs.write(osCfgPath(), JSON.stringify(osCfg, null, 2) + '\n');
+  $('#osMsg').textContent = 'Making the boot animation…';
+  const cv = document.createElement('canvas'); cv.width = OS_W; cv.height = OS_H;
+  const ctx = cv.getContext('2d');
+  const frames = [];
+  for (let i = 0; i < OS_FRAMES; i++) { drawBoot(ctx, OS_W, OS_H, i / OS_FRAMES, osCfg); frames.push(b64(cv)); if (i % 9 === 0) await new Promise((r) => setTimeout(r)); }
+  drawWallpaper(ctx, OS_W, OS_H, osCfg);
+  const r = await api.aosp.generate(project.dir, { wallpaper: b64(cv), boot: { w: OS_W, h: OS_H, fps: OS_FPS, frames } });
+  $('#osMsg').textContent = r.error ? '✗ ' + r.error : '✓ Saved';
+  if (r.error) toast(r.error, 'err'); else if (!quiet) toast('Android OS settings saved', 'ok');
+  fileCache = null; renderTree();
+  return !r.error;
+}
+async function osBuild() {
+  if (needProject() || project.kind !== 'aosp') return;
+  if (!(await osSave(true))) return;
+  const chk = osCheckRes || await api.aosp.check();
+  if (!chk.canBuild) { if ($('#osModal').hidden) await openOs(); else await osRenderCheck(); return toast('This computer cannot build Android yet – see the check in Android OS settings.', 'err', null, 8000); }
+  $('#osModal').hidden = true;
+  const cmd = await api.aosp.buildCommand(project.dir);
+  toast('Android build started. The first time it takes hours – Nova Studio can stay open in the background.', 'info', null, 9000);
+  run(cmd, null, (code) => {
+    if (code === 0) { setStatus('Android OS ready'); toast('Your Android is built!', 'ok', { label: 'Run', run: osRun }); }
+    else if (code === 3) { setStatus('Build tools missing', 'error'); toast('Install the missing Linux tools (the command is in the terminal), then press Build again.', 'err', settings.platform === 'win32' ? { label: 'Open Ubuntu', run: () => api.aosp.fix('terminal') } : null, 15000); }
+    else setStatus('Android build stopped', 'error');
+  });
+}
+async function osRun() {
+  if (needProject() || project.kind !== 'aosp') return;
+  const img = await api.aosp.prepareImage(project.dir);
+  if (img.error) return toast(img.error, 'info');
+  const st = await api.android.status();
+  if (!st.ready) { openDroid(); return toast('Install the Android emulator first – your Android runs inside it.', 'info'); }
+  term('Starting your Android from ' + img.sysdir + '\n', 'cmd');
+  droidStart({ system: img.sysdir });
+}
+$('#osClose').onclick = () => { osReadForm(); $('#osModal').hidden = true; };
+$('#osSave').onclick = () => osSave();
+$('#osBuild').onclick = osBuild;
+$('#osRun').onclick = () => { $('#osModal').hidden = true; osRun(); };
+$('#osWpPick').onclick = async () => { const rel = await api.aosp.pickWallpaper(project.dir); if (rel) { osCfg.wallpaper = rel; await osLoadWallpaper(); } };
+$('#osWpReset').onclick = () => { delete osCfg.wallpaper; osWpImg = null; $('#osWpName').textContent = 'made from your colours'; };
+$('#osAddApk').onclick = async () => {
+  for (const f of await api.aosp.pickApks()) {
+    const r = await api.aosp.addApk(project.dir, f);
+    if (r.error) { toast(r.error, 'err'); continue; }
+    if (!osCfg.apps.some((a) => a.file === r.file)) osCfg.apps.push({ name: baseName(f).replace(/\.apk$/i, ''), file: r.file });
+  }
+  osRenderApps();
+};
 
 // ---------------- command palette
 function commands() {
@@ -887,6 +1159,14 @@ function commands() {
     { label: 'Zoom out', key: 'Ctrl+-', icon: 'search', run: () => zoom(-0.1) },
     { label: 'Reset zoom', key: 'Ctrl+0', icon: 'search', run: () => saveSettings({ zoom: 1 }) },
     { label: 'Install Flutter', icon: 'flutter', run: installFlutter },
+    { label: 'Android emulator…', icon: 'android', run: openDroid },
+    { label: 'Android OS settings (name, wallpaper, boot animation, apps)', icon: 'android', run: openOs },
+    { label: 'Android OS: build', icon: 'android', run: osBuild },
+    { label: 'Android OS: run in emulator', icon: 'android', run: osRun },
+    { label: 'Android: start phone', icon: 'android', run: () => droidStart() },
+    { label: 'Android: open my site on the phone', icon: 'android', run: droidWeb },
+    { label: 'Android: install my .apk', icon: 'android', run: () => droidApk() },
+    { label: 'Android: screenshot', icon: 'android', run: droidShot },
     { label: 'Cloud build: iPhone (.ipa)', icon: 'cloud', run: () => !needProject() && cloudBuild(['ipa']) },
     { label: 'Cloud build: Android (.apk)', icon: 'cloud', run: () => !needProject() && cloudBuild(['apk']) },
     { label: 'Cloud build: iPhone + Android', icon: 'cloud', run: () => !needProject() && cloudBuild(['ipa', 'apk']) },
@@ -1088,7 +1368,7 @@ document.addEventListener('keydown', (e) => {
   if (c && k === 'tab') return act(() => { const ks = [...open.keys()]; if (ks.length > 1) openFile(ks[(ks.indexOf(active) + (s ? -1 : 1) + ks.length) % ks.length]); });
   if (e.altKey && k === 'z') return act(() => saveSettings({ wordWrap: !settings.wordWrap }));
   if (k === 'f5') return act(doRun);
-  if (k === 'escape') { $('#settingsModal').hidden = true; hideMenu(); }
+  if (k === 'escape') { $('#settingsModal').hidden = true; hideMenu(); if (!$('#osModal').hidden) return act(() => $('#osClose').click()); if (!$('#droidModal').hidden) return act(() => ($('#droidModal').hidden = true)); }
 }, true);
 window.addEventListener('beforeunload', () => { saveAll(true); });
 

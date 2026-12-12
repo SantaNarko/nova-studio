@@ -57,6 +57,30 @@ contextBridge.exposeInMainWorld('nova', {
     exportWeb: (dir) => ipcRenderer.invoke('web:exportWeb', dir),
     exportArchive: (dir, name, platform, cfg) => ipcRenderer.invoke('web:exportArchive', dir, name, platform, cfg)
   },
+  aosp: {
+    check: () => ipcRenderer.invoke('os:check'),
+    create: (parent, name) => ipcRenderer.invoke('os:create', parent, name),
+    generate: (dir, assets) => ipcRenderer.invoke('os:generate', dir, assets),
+    buildCommand: (dir) => ipcRenderer.invoke('os:buildCommand', dir),
+    prepareImage: (dir) => ipcRenderer.invoke('os:prepareImage', dir),
+    fix: (kind, ram) => ipcRenderer.invoke('os:fix', kind, ram),
+    addApk: (dir, file) => ipcRenderer.invoke('os:addApk', dir, file),
+    pickWallpaper: (dir) => ipcRenderer.invoke('os:pickWallpaper', dir),
+    readImage: (dir, rel) => ipcRenderer.invoke('os:readImage', dir, rel),
+    pickApks: () => ipcRenderer.invoke('os:pickApks')
+  },
+  android: {
+    status: () => ipcRenderer.invoke('android:status'),
+    install: (o) => ipcRenderer.invoke('android:install', o),
+    start: (o) => ipcRenderer.invoke('android:start', o),
+    stop: () => ipcRenderer.invoke('android:stop'),
+    devices: () => ipcRenderer.invoke('android:devices'),
+    installApk: (f, pkg, s) => ipcRenderer.invoke('android:installApk', f, pkg, s),
+    openUrl: (u, s) => ipcRenderer.invoke('android:openUrl', u, s),
+    screenshot: (s) => ipcRenderer.invoke('android:screenshot', s),
+    findApk: (dir) => ipcRenderer.invoke('android:findApk', dir),
+    onProgress: (cb) => ipcRenderer.on('android:progress', (e, m) => cb(m))
+  },
   flutter: {
     install: () => ipcRenderer.invoke('flutter:install'),
     onProgress: (cb) => ipcRenderer.on('flutter:progress', (e, m) => cb(m))

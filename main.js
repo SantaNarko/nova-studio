@@ -50,6 +50,8 @@ function glassSupported() {
 }
 
 let win;
+const android = require('./android')({ app, ipcMain, net, getWin: () => win });
+require('./aosp')({ app, ipcMain });
 function createWindow() {
   const s = loadSettings();
   const useGlass = s.theme === 'Glass' && s.glassMaterial !== 'nova' && glassSupported();
@@ -315,7 +317,7 @@ function procEnv() {
   const env = { ...process.env };
   const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') || 'PATH';
   if (fs.existsSync(flutterBin())) env[key] = flutterBin() + path.delimiter + (env[key] || '');
-  return env;
+  return android.patchEnv(env);
 }
 ipcMain.handle('flutter:install', async (e) => {
   const send = (msg) => win && !win.isDestroyed() && win.webContents.send('flutter:progress', msg);

@@ -278,6 +278,72 @@
   </div>
 </div>
 
+<div class="modal" id="droidModal" hidden>
+  <div class="dialog" role="dialog" aria-label="Android emulator" style="width:520px">
+    <div class="dlg-head"><h2>Android emulator</h2><button class="icon sm" id="droidClose" aria-label="Close"><i data-icon="x"></i></button></div>
+    <p class="muted" style="margin:0">A real Android phone on your screen, to test your apps and websites. Nova Studio downloads everything it needs (about 5 GB) into its own folder.</p>
+    <div id="droidSteps" class="droid-steps"></div>
+    <div id="droidDevices" class="muted small"></div>
+    <div class="droid-actions">
+      <button class="btn primary" id="droidInstall"><i data-icon="download"></i>Install Android emulator</button>
+      <button class="btn primary" id="droidStart"><i data-icon="play"></i>Start phone</button>
+      <button class="btn" id="droidStop"><i data-icon="stop"></i>Turn off</button>
+      <button class="btn" id="droidWeb"><i data-icon="globe"></i>Open my site on the phone</button>
+      <button class="btn" id="droidApk"><i data-icon="phone"></i>Install my .apk</button>
+      <button class="btn" id="droidShot"><i data-icon="image"></i>Screenshot</button>
+    </div>
+    <p class="muted small" id="droidNote" style="margin:0"></p>
+  </div>
+</div>
+
+<div class="modal" id="osModal" hidden>
+  <div class="dialog" role="dialog" aria-label="Android OS settings" style="width:min(940px,95vw);max-height:92vh">
+    <div class="dlg-head"><h2>Android OS settings</h2><button class="icon sm" id="osClose" aria-label="Close"><i data-icon="x"></i></button></div>
+    <div class="os-grid">
+      <div class="os-form">
+        <div class="os-row">
+          <label class="dz-field"><span>System name</span><input id="osName" spellcheck="false" placeholder="Black Out"></label>
+          <label class="dz-field" style="max-width:110px"><span>Version</span><input id="osVersion" spellcheck="false" placeholder="1.0"></label>
+        </div>
+        <div class="os-row">
+          <label class="dz-field"><span>Brand</span><input id="osBrand" spellcheck="false"></label>
+          <label class="dz-field"><span>Phone model (shown in Settings → About)</span><input id="osModel" spellcheck="false"></label>
+        </div>
+        <div class="os-row">
+          <label class="dz-field"><span>Language</span><select id="osLang">
+            <option value="lt-LT">Lietuvių</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="de-DE">Deutsch</option><option value="pl-PL">Polski</option><option value="lv-LV">Latviešu</option><option value="ru-RU">Русский</option><option value="es-ES">Español</option><option value="fr-FR">Français</option></select></label>
+          <label class="dz-field"><span>Time zone</span><select id="osTz">
+            <option>Europe/Vilnius</option><option>Europe/London</option><option>Europe/Berlin</option><option>Europe/Warsaw</option><option>Europe/Riga</option><option>America/New_York</option><option>America/Los_Angeles</option><option>Asia/Tokyo</option><option>UTC</option></select></label>
+        </div>
+        <div class="os-row">
+          <label class="dz-field"><span>Accent colour</span><input id="osAccent" type="color"></label>
+          <label class="dz-field"><span>Background colour</span><input id="osBg" type="color"></label>
+          <label class="dz-field"><span>Boot animation text</span><input id="osBoot" spellcheck="false"></label>
+        </div>
+        <div class="os-row" style="align-items:center">
+          <span class="muted small" style="flex:1">Wallpaper: <b id="osWpName">made from your colours</b></span>
+          <button class="btn" id="osWpPick"><i data-icon="image"></i>Choose picture…</button>
+          <button class="btn" id="osWpReset">Use colours</button>
+        </div>
+        <div>
+          <div class="os-row" style="align-items:center"><span class="label-up muted" style="flex:1">Preinstalled apps</span><button class="btn" id="osAddApk"><i data-icon="phone"></i>Add .apk…</button></div>
+          <div id="osApps" class="os-apps"></div>
+        </div>
+        <div class="os-check" id="osCheck"><span class="muted small">Checking your computer…</span></div>
+      </div>
+      <div class="os-preview">
+        <div class="os-phone"><canvas id="osBootCv" width="270" height="600"></canvas></div>
+        <div class="os-phone"><canvas id="osWpCv" width="270" height="600"></canvas></div>
+        <div class="muted small" style="grid-column:1/-1;text-align:center">Boot animation · Wallpaper</div>
+      </div>
+    </div>
+    <div class="row-end"><span class="muted small" id="osMsg" style="margin-right:auto;align-self:center"></span>
+      <button class="btn" id="osSave"><i data-icon="save"></i>Save</button>
+      <button class="btn" id="osRun"><i data-icon="play"></i>Run in emulator</button>
+      <button class="btn primary" id="osBuild"><i data-icon="hammer"></i>Build Android OS</button></div>
+  </div>
+</div>
+
 <div class="modal" id="diffModal" hidden>
   <div class="dialog" role="dialog" aria-label="Changes" style="width:min(1100px,94vw);height:80vh">
     <div class="dlg-head"><h2 id="diffTitle">Changes</h2><button class="icon sm" id="diffClose" aria-label="Close"><i data-icon="x"></i></button></div>
