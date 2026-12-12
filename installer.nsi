@@ -3,7 +3,10 @@ Unicode true
 !include "MUI2.nsh"
 
 !define APPNAME "Nova Studio"
-!define VERSION "1.1.2"
+; the build passes /DVERSION= from package.json
+!ifndef VERSION
+  !define VERSION "1.1.3"
+!endif
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\NovaStudio"
 
 Name "${APPNAME}"
