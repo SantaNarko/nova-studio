@@ -91,6 +91,9 @@ Made by **Vakaris Jonas Jankauskas**.
 
 ## Changes
 
+### 1.1.1
+- Android emulator install works on Windows when the user folder or Nova's folder has a space in its name (found while testing on a real PC).
+
 ### 1.1.0
 - Split screen: two files side by side (`Ctrl+\`, the split button, "Open to the side", or drag a tab). For `index.html` it opens your CSS automatically. Drag the line between them to resize, swap sides, and it is remembered with your project.
 - Android emulator: one-click install (Java 17, Android SDK, emulator, Android 15, a Pixel-sized virtual phone). Run your website on Android, install `.apk` files, screenshots. Target **Android** + **Run** opens your site on the phone.

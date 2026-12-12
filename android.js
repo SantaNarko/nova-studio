@@ -103,7 +103,10 @@ module.exports = function setupAndroid({ app, ipcMain, net, getWin }) {
   // Runs an SDK tool. `answers` is typed into it (for licence questions).
   function tool(file, args, answers, quiet) {
     return new Promise((res, rej) => {
-      const p = spawn(file, args, { env: env(), windowsHide: true, shell: WIN && /\.bat$/i.test(file) });
+      // .bat tools need cmd.exe; quote everything because Nova's folder has a space in its name
+      const viaCmd = WIN && /\.bat$/i.test(file);
+      const q = (a) => '"' + String(a).replace(/"/g, '') + '"';
+      const p = viaCmd ? spawn(q(file), args.map(q), { env: env(), windowsHide: true, shell: true, windowsVerbatimArguments: true }) : spawn(file, args, { env: env(), windowsHide: true });
       let tail = '';
       const onData = (d) => {
         const s = d.toString();
