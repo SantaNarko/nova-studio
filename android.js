@@ -128,6 +128,9 @@ module.exports = function setupAndroid({ app, ipcMain, net, getWin }) {
           const m = l.match(/^\]?\s*(\d+)%\s+(.*)$/);
           if (m) {
             const key = m[2].replace(/\.{3}$/, ''), pct = Math.floor(+m[1] / 10) * 10;
+            // unzipping prints one line per file: show it once per package
+            if (/^Unzipping/i.test(key)) { if (!progress.__unzip) { progress.__unzip = true; send('  Unzipping…\n'); } continue; }
+            if (/^Downloading/i.test(key)) progress.__unzip = false;
             if (progress[key] === pct) continue;
             progress[key] = pct;
             send(`  ${key} ${pct}%\n`);

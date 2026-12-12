@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('nova', {
   copyText: (t) => ipcRenderer.send('clip:write', t),
   restart: () => ipcRenderer.send('app:restart'),
   checkUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
+  updateNow: () => ipcRenderer.invoke('updater:check'),
   git: (args, cwd) => ipcRenderer.invoke('git:run', args, cwd),
   gh: {
     status: () => ipcRenderer.invoke('gh:status'),

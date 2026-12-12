@@ -50,6 +50,9 @@ function glassSupported() {
 }
 
 let win;
+
+// updates: download the new installer and install it (the start-up check itself runs in the renderer)
+require('./updater')({ repo: 'SantaNarko/nova-studio', name: 'Nova Studio', window: () => win, auto: false, lang: () => 'en' });
 const android = require('./android')({ app, ipcMain, net, getWin: () => win });
 require('./aosp')({ app, ipcMain });
 function createWindow() {

@@ -1131,7 +1131,7 @@ function commands() {
   return [
     { label: 'Run', key: 'F5', icon: 'play', run: doRun },
     { label: 'Build ' + TARGETS.find((t) => t.id === target).out, key: 'Ctrl+Shift+B', icon: 'hammer', run: doBuild },
-    { label: 'Check for updates', icon: 'cloud', run: () => checkForUpdates(true) },
+    { label: 'Check for updates', icon: 'cloud', run: () => api.updateNow() },
     ...TARGETS.map((t) => ({ label: 'Target: ' + t.label, icon: 'hammer', run: () => { target = t.id; renderTargets(); } })),
     { label: 'New file', key: 'Ctrl+N', icon: 'filePlus', run: () => newFile() },
     { label: 'New folder', icon: 'folderPlus', run: () => newFolder() },
@@ -1445,7 +1445,7 @@ async function checkForUpdates(manual) {
   const r = await api.checkUpdate();
   if (settings) saveSettings({ lastUpdateCheck: Date.now() });
   if (r.error) { if (manual) toast('Could not check for updates: ' + r.error, 'err'); return; }
-  if (r.newer) toast('Nova Studio ' + r.latest + ' is available (you have ' + r.current + ').', 'info', { label: 'Download', run: () => api.openExternal(r.url) }, 12000);
+  if (r.newer) toast('Nova Studio ' + r.latest + ' is available (you have ' + r.current + ').', 'info', { label: 'Update', run: () => api.updateNow() }, 15000);
   else if (manual) toast('You have the newest Nova Studio (' + r.current + ').', 'ok');
 }
 // ---------------- app settings (nova.app.json)
