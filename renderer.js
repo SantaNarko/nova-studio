@@ -104,6 +104,7 @@ function applySettings() {
   b.classList.remove('theme-glass', 'theme-dark', 'theme-light');
   b.classList.add('theme-' + settings.theme.toLowerCase());
   b.classList.toggle('no-acrylic', !settings.glassSupported || settings.glassMaterial === 'nova');
+  b.classList.toggle('glass-hq', settings.glassFx !== false);
   b.classList.toggle('hide-preview', !settings.showPreview);
   b.classList.toggle('hide-terminal', !settings.showTerminal);
   const root = document.documentElement.style;
@@ -1178,6 +1179,7 @@ function commands() {
     { label: 'Git: open', key: 'Ctrl+Shift+G', icon: 'git', run: () => showView('git') },
     { label: 'Show project in Explorer', icon: 'folderOpen', run: () => project && api.fs.reveal(project.dir) },
     { label: 'Clear terminal', icon: 'trash', run: () => ($('#termOut').innerHTML = '') },
+    { label: 'Toggle high-quality glass', icon: 'sparkle', run: () => saveSettings({ glassFx: settings.glassFx === false }) },
     ...[['nova', 'Nova glow'], ['acrylic', 'Windows acrylic'], ['mica', 'Windows mica']].map(([v, n]) => ({ label: 'Glass type: ' + n, icon: 'sparkle', run: () => saveSettings({ glassMaterial: v, theme: 'Glass' }) }))
   ];
 }
@@ -1251,6 +1253,7 @@ function openSettings() {
   const th = $('#setTheme'); th.innerHTML = '';
   ['Glass', 'Dark', 'Light'].forEach((t) => { const b = el('button', t === settings.theme ? 'on' : ''); b.textContent = t; b.onclick = () => { saveSettings({ theme: t }); openSettings(); }; th.appendChild(b); });
   $('#setMaterial').value = settings.glassMaterial || 'nova';
+  $('#setGlassFx').checked = settings.glassFx !== false;
   $('#setGlass').value = settings.glass;
   $('#setZoom').value = settings.zoom || 1;
   $('#setFont').value = settings.fontSize;
@@ -1279,6 +1282,13 @@ function renderSwatches() {
   box.appendChild(custom);
 }
 $('#setMaterial').onchange = (e) => saveSettings({ glassMaterial: e.target.value });
+$('#setGlassFx').onchange = (e) => saveSettings({ glassFx: e.target.checked });
+// a soft light follows the mouse over the glass panels
+(function glassLight() {
+  const cards = ['#activity', '#sidebar', '#editorCard', '#terminal', '#preview'].map((q) => $(q)).filter(Boolean);
+  let raf = 0, ev = null;
+  document.addEventListener('pointermove', (e) => { ev = e; if (raf || !document.body.classList.contains('glass-hq')) return; raf = requestAnimationFrame(() => { raf = 0; for (const c of cards) { const r = c.getBoundingClientRect(); c.style.setProperty('--mx', ev.clientX - r.left + 'px'); c.style.setProperty('--my', ev.clientY - r.top + 'px'); } }); }, { passive: true });
+})();
 $('#setGlass').oninput = (e) => saveSettings({ glass: Number(e.target.value) });
 $('#setZoom').onchange = (e) => saveSettings({ zoom: Number(e.target.value) });
 $('#setFont').oninput = (e) => saveSettings({ fontSize: Number(e.target.value) });

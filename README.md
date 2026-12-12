@@ -96,6 +96,7 @@ Made by **Vakaris Jonas Jankauskas**.
 - Android emulator: one-click install (Java 17, Android SDK, emulator, Android 15, a Pixel-sized virtual phone). Run your website on Android, install `.apk` files, screenshots. Target **Android** + **Run** opens your site on the phone.
 - New project type **Android OS**: your own Android with your name, wallpaper, boot animation, language and apps. Build it (Linux or WSL) and run it in the emulator.
 - Flutter Android builds use Nova's Android SDK when it is installed.
+- New high-quality glass: floating glass panels with lit edges, deeper blur, film grain and a soft light that follows the mouse. Turn it off in Settings ("High-quality glass") on slow computers.
 
 ### 1.0.2
 - Nova Studio tells you when a new version is out (Settings → Updates, or **Check for updates** in Ctrl+Shift+P).
