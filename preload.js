@@ -34,6 +34,12 @@ contextBridge.exposeInMainWorld('nova', {
   checkUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
   updateNow: () => ipcRenderer.invoke('updater:check'),
   git: (args, cwd) => ipcRenderer.invoke('git:run', args, cwd),
+  tutor: {
+    hasKey: () => ipcRenderer.invoke('tutor:hasKey'),
+    setKey: (k) => ipcRenderer.invoke('tutor:setKey', k),
+    clearKey: () => ipcRenderer.invoke('tutor:clearKey'),
+    ask: (o) => ipcRenderer.invoke('tutor:ask', o)
+  },
   gh: {
     status: () => ipcRenderer.invoke('gh:status'),
     setToken: (t) => ipcRenderer.invoke('gh:setToken', t),

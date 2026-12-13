@@ -569,3 +569,54 @@ body.theme-glass.glass-hq .dialog {
 }
 body.theme-glass.glass-hq .modal { background: rgba(6,8,16,.35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .chk-row { display: flex; align-items: center; gap: 8px; }
+
+/* ===== Code tutor ===== */
+.view.tu-view.on { display: flex; flex-direction: column; min-height: 0; height: 100%; overflow: hidden; }
+.tu-view > * { min-width: 0; }
+.tu-view .side-actions { display: flex; gap: 4px; align-items: center; }
+.tu-lang { height: 22px; padding: 0 7px; border-radius: 6px; border: 1px solid var(--border); background: var(--chip); font-size: 11px; font-weight: 700; letter-spacing: 0; }
+.tu-connect { display: flex; flex-direction: column; gap: 10px; padding: 8px; }
+.tu-connect ol { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.tu-connect p { margin: 0; }
+.tu-cap { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.tu-cap svg { width: 26px; height: 26px; }
+.tu-ctitle { font-weight: 700; font-size: 15px; }
+.tu-key { height: 32px; border-radius: 9px; border: 1px solid var(--border); background: var(--chip); padding: 0 10px; color: inherit; }
+.tu-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 6px 8px; }
+.tu-chip { height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid var(--border); background: var(--chip); font-size: 12px; font-weight: 600; }
+.tu-chip:hover { background: var(--hover); border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.tu-msgs { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 0 6px 8px; }
+.tu-msg { padding: 9px 11px; border-radius: 12px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.tu-msg p { margin: 0 0 6px; } .tu-msg p:last-child { margin-bottom: 0; }
+.tu-msg ul, .tu-msg ol { margin: 2px 0 6px; padding-left: 18px; }
+.tu-msg code { font-family: var(--mono, Consolas, monospace); font-size: 12px; padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--text, #fff) 10%, transparent); }
+.tu-msg.model { background: var(--chip); border: 1px solid var(--border); }
+.tu-msg.user { align-self: flex-end; max-width: 88%; background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.tu-h { font-weight: 700; margin: 6px 0 4px; }
+.tu-code { margin: 6px 0; border-radius: 9px; border: 1px solid var(--border); overflow: hidden; background: rgba(0,0,0,.28); }
+.tu-code-head { display: flex; align-items: center; gap: 6px; padding: 3px 6px 3px 9px; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--border); }
+.tu-code-head span { flex: 1; }
+.tu-code-head button { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--chip); border: 1px solid var(--border); }
+.tu-code-head button:hover { background: var(--hover); }
+.tu-code pre { margin: 0; padding: 8px 10px; font: 12px/1.45 var(--mono, Consolas, monospace); overflow-x: auto; white-space: pre; }
+.tu-busy { color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.tu-dots { display: inline-flex; gap: 3px; } .tu-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: tuDot 1s infinite ease-in-out; }
+.tu-dots i:nth-child(2) { animation-delay: .15s; } .tu-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes tuDot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.tu-lessonbar { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 6px 2px; border-top: 1px solid var(--border); }
+.tu-lessonbar .btn { justify-content: center; }
+.tu-input { display: flex; gap: 6px; padding: 6px; align-items: flex-end; }
+.tu-input textarea { flex: 1; resize: none; min-height: 38px; max-height: 140px; border-radius: 10px; border: 1px solid var(--border); background: var(--chip); color: inherit; padding: 8px 10px; font: inherit; font-size: 13px; outline: none; }
+.tu-input textarea:focus { border-color: var(--accent); }
+.tu-send { height: 38px; width: 38px; padding: 0; justify-content: center; }
+.tu-pass { font-weight: 700; color: #4cd97b; margin-bottom: 6px; }
+.tu-back { background: none; border: 0; cursor: pointer; font: inherit; align-self: flex-start; color: var(--accent); font-weight: 600; padding: 2px 8px 6px; }
+.tu-pad { margin: 0 8px 8px; }
+.tu-tracks { overflow-y: auto; display: grid; gap: 6px; padding: 0 6px 10px; }
+.tu-track { border-radius: 10px; border: 1px solid var(--border); background: var(--chip); }
+.tu-track summary { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; cursor: pointer; list-style: none; }
+.tu-track summary::-webkit-details-marker { display: none; }
+.tu-lesson { background: none; border: 0; color: inherit; cursor: pointer; display: flex; gap: 8px; width: 100%; text-align: left; padding: 6px 10px; font-size: 12.5px; align-items: center; }
+.tu-lesson:hover { background: var(--hover); }
+.tu-lesson span { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.tu-lesson.ok span { background: #34c75933; color: #4cd97b; }

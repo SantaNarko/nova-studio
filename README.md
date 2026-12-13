@@ -8,6 +8,7 @@ Nova Studio is a glassy, friendly app studio. Write code or build screens by dra
 
 ## Features
 
+- **Code tutor** (new in 1.2): a patient teacher next to your code, in English or Lithuanian. Select code and press **Explain**, let it **Find bugs**, or **Explain the error** from the terminal. Ask anything in the chat, and put suggested code into the editor with one click. **Lessons** in HTML & CSS, JavaScript, Python and Dart & Flutter explain one idea, give you a small exercise and check your work with hints, not answers. It uses Google Gemini with your own free API key (from aistudio.google.com), kept encrypted on your computer. Open it with the graduation-cap button or `Ctrl+Shift+T`.
 - **Split screen**: two files side by side in one window – for example `index.html` on the left and `style.css` on the right. Press `Ctrl+\`, click the split button, or drag a tab to the right half.
 - **Code editor**: the same editor engine as VS Code, with Emmet (`ul>li*3` + Tab), ready-made snippets, search in all files, `Ctrl+P` to open files and `Ctrl+Shift+P` for all commands.
 - **Visual designer**: drag headings, buttons, cards, counters, switches, sliders, to-do lists and a tab bar onto a phone. Build several screens, use templates (login, profile, list, settings) and buttons that open other screens. No code needed.
@@ -90,6 +91,9 @@ The Mac `.dmg` and Linux `.AppImage` / `.deb` are built automatically on GitHub'
 Made by **Vakaris Jonas Jankauskas**.
 
 ## Changes
+
+### 1.2.0
+- New **Code tutor**: explain code, find bugs, explain errors, chat and step-by-step lessons with exercises it checks. Also in the editor's right-click menu and in `Ctrl+Shift+P`.
 
 ### 1.1.2
 - Android emulator install no longer stops at the licence step on Windows (the Android tools now run straight through Java).

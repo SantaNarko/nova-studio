@@ -55,6 +55,7 @@ let win;
 require('./updater')({ repo: 'SantaNarko/nova-studio', name: 'Nova Studio', window: () => win, auto: false, lang: () => 'en' });
 const android = require('./android')({ app, ipcMain, net, getWin: () => win });
 require('./aosp')({ app, ipcMain });
+require('./tutor-main')({ app, ipcMain });
 function createWindow() {
   const s = loadSettings();
   const useGlass = s.theme === 'Glass' && s.glassMaterial !== 'nova' && glassSupported();

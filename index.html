@@ -36,6 +36,7 @@
       <button class="act" data-view="search" title="Search (Ctrl+Shift+F)" aria-label="Search"><i data-icon="search"></i></button>
       <button class="act" data-view="git" title="Git: save versions (Ctrl+Shift+G)" aria-label="Git"><i data-icon="git"></i><span class="badge" id="gitBadge" hidden></span></button>
       <button class="act" data-view="create" title="New project" aria-label="New project"><i data-icon="sparkle"></i></button>
+      <button class="act" data-view="tutor" title="Code tutor (Ctrl+Shift+T)" aria-label="Code tutor"><i data-icon="tutor"></i></button>
       <div class="spacer"></div>
       <button class="act" id="themeQuick" title="Change theme" aria-label="Change theme"><i data-icon="moon"></i></button>
       <button class="act" id="settingsBtn" title="Settings (Ctrl+,)" aria-label="Settings"><i data-icon="gear"></i></button>
@@ -79,6 +80,8 @@
         </div>
         <div id="gitBody"></div>
       </section>
+
+      <section class="view tu-view" id="view-tutor"></section>
 
       <section class="view" id="view-create">
         <div class="side-head"><span>New project</span></div>
@@ -381,6 +384,7 @@
 <script src="vendor/emmet-monaco.min.js"></script>
 <script src="renderer.js"></script>
 <script src="git-view.js"></script>
+<script src="tutor.js"></script>
 <script src="designer.js"></script>
 </body>
 </html>

@@ -602,6 +602,7 @@ function showView(v) {
   $$('.view').forEach((s) => s.classList.toggle('on', s.id === 'view-' + v));
   if (v === 'search') setTimeout(() => $('#searchIn').focus(), 30);
   if (v === 'git' && window.GitView) GitView.refresh();
+  if (v === 'tutor' && window.Tutor) setTimeout(() => { const i = document.getElementById('tuIn'); if (i) i.focus(); }, 30);
 }
 $$('.act[data-view]').forEach((b) => (b.onclick = () => {
   const on = b.classList.contains('on') && !document.body.classList.contains('hide-sidebar');
@@ -1180,6 +1181,7 @@ function commands() {
     { label: 'Show project in Explorer', icon: 'folderOpen', run: () => project && api.fs.reveal(project.dir) },
     { label: 'Clear terminal', icon: 'trash', run: () => ($('#termOut').innerHTML = '') },
     { label: 'Toggle high-quality glass', icon: 'sparkle', run: () => saveSettings({ glassFx: settings.glassFx === false }) },
+    ...(window.Tutor ? Tutor.commands() : []),
     ...[['nova', 'Nova glow'], ['acrylic', 'Windows acrylic'], ['mica', 'Windows mica']].map(([v, n]) => ({ label: 'Glass type: ' + n, icon: 'sparkle', run: () => saveSettings({ glassMaterial: v, theme: 'Glass' }) }))
   ];
 }
@@ -1362,6 +1364,7 @@ document.addEventListener('keydown', (e) => {
   if (c && s && k === 'f') return act(() => showView('search'));
   if (c && s && k === 'e') return act(() => showView('explorer'));
   if (c && s && k === 'g') return act(() => showView('git'));
+  if (c && s && k === 't') return act(() => showView('tutor'));
   if (c && s && k === 'b') return act(doBuild);
   if (c && s && k === 's') return act(() => saveAll());
   if (c && !s && k === 's') return act(saveActive);
