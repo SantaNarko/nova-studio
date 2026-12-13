@@ -92,6 +92,9 @@ Made by **Vakaris Jonas Jankauskas**.
 
 ## Changes
 
+### 1.2.1
+- The tutor button showed its icon twice. Fixed.
+
 ### 1.2.0
 - New **Code tutor**: explain code, find bugs, explain errors, chat and step-by-step lessons with exercises it checks. Also in the editor's right-click menu and in `Ctrl+Shift+P`.
 

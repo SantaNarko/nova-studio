@@ -278,7 +278,7 @@ If not, do NOT give the full solution: say what works, then give one clear hint 
   // ---------- wiring ----------
   const TUTOR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 9v6"/></svg>';
   if (window.ICONS) ICONS.tutor = TUTOR_ICON;
-  document.querySelectorAll('[data-icon="tutor"]').forEach((n) => (n.innerHTML = TUTOR_ICON));
+  document.querySelectorAll('[data-icon="tutor"]').forEach((n) => { n.innerHTML = TUTOR_ICON; n.dataset.iconDone = '1'; });
 
   function addEditorActions() {
     if (!editor || !window.monaco) return setTimeout(addEditorActions, 500);
