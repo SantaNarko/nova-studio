@@ -10,6 +10,44 @@ const API = '35';
 const CMDLINE_BUILD = '11076708';
 const WIN = process.platform === 'win32';
 
+// Windows: the emulator sometimes opens its window above or beside the screen (it remembers a place from
+// another monitor or another screen size). This finds the emulator window and puts it back on the screen,
+// smaller if it is taller than the screen.
+const FIX_WINDOW_PS = `
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public class NovaWin {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  public delegate bool EnumProc(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr p);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+}
+"@
+Add-Type -AssemblyName System.Windows.Forms
+$wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$ids = @(Get-Process -Name qemu-system-x86_64*,emulator* -ErrorAction SilentlyContinue | ForEach-Object { [uint32]$_.Id })
+$fixed = 0
+[NovaWin]::EnumWindows({ param($h, $p)
+  $wpid = [uint32]0; [void][NovaWin]::GetWindowThreadProcessId($h, [ref]$wpid)
+  if ($ids -contains $wpid -and [NovaWin]::IsWindowVisible($h)) {
+    $r = New-Object NovaWin+RECT; [void][NovaWin]::GetWindowRect($h, [ref]$r)
+    $w = $r.R - $r.L; $hh = $r.B - $r.T
+    if ($w -gt 150 -and $hh -gt 150) {
+      $off = $r.T -lt $wa.Top -or $r.L -lt $wa.Left -or $r.B -gt $wa.Bottom -or $r.R -gt $wa.Right
+      if ($off) {
+        if ($hh -gt $wa.Height - 20) { $k = ($wa.Height - 40) / $hh; $w = [int]($w * $k); $hh = [int]($hh * $k) }
+        $x = [Math]::Max($wa.Left + 20, [Math]::Min($r.L, $wa.Right - $w - 20)); $y = $wa.Top + 20
+        [void][NovaWin]::SetWindowPos($h, [IntPtr]::Zero, $x, $y, $w, $hh, 0x0014); $script:fixed++
+      }
+    }
+  }
+  return $true }, [IntPtr]::Zero) | Out-Null
+"fixed=$fixed"
+`;
+
 module.exports = function setupAndroid({ app, ipcMain, net, getWin }) {
   const base = () => path.join(app.getPath('userData'), 'sdk');
   const sdkRoot = () => path.join(base(), 'android');
@@ -238,6 +276,7 @@ module.exports = function setupAndroid({ app, ipcMain, net, getWin }) {
     if (opts.cold) args.push('-no-snapshot-load');
     send('Starting the Android emulator…\n');
     emu = spawn(tools().emulator, args, { env: env(), windowsHide: true, detached: !WIN });
+    if (WIN) keepWindowOnScreen();
     let tail = '';
     const onData = (d) => {
       const s = d.toString(); tail = (tail + s).slice(-3000);
@@ -257,6 +296,23 @@ module.exports = function setupAndroid({ app, ipcMain, net, getWin }) {
     await adb(['-e', 'shell', 'input', 'keyevent', '82'], 10000); // unlock
     send('✓ Android is running.\n');
     return { ok: true };
+  }
+  // checks the emulator window a few times while it starts and moves it onto the screen if needed
+  function keepWindowOnScreen() {
+    const file = path.join(os.tmpdir(), 'nova-emu-window.ps1');
+    try { fs.writeFileSync(file, FIX_WINDOW_PS); } catch { return; }
+    let n = 0, done = false;
+    const tick = () => {
+      if (!emu || done || n++ > 30) return;
+      const p = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file], { windowsHide: true });
+      let out = ''; p.stdout.on('data', (d) => (out += d));
+      p.on('close', () => {
+        if (/fixed=[1-9]/.test(out)) { send('Moved the emulator window back onto your screen.\n'); done = n > 6; }
+        setTimeout(tick, n < 10 ? 3000 : 10000);
+      });
+      p.on('error', () => {});
+    };
+    setTimeout(tick, 4000);
   }
   function accelHelp() {
     if (WIN) return 'Tip: the emulator needs virtualization. Turn on "Windows Hypervisor Platform" (Start → "Turn Windows features on or off"), and make sure virtualization (Intel VT-x / AMD-V) is on in the BIOS, then restart.\n';

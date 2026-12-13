@@ -92,6 +92,10 @@ Made by **Vakaris Jonas Jankauskas**.
 
 ## Changes
 
+### 1.2.2
+- Tutor: works with new Gemini API keys. Google no longer gives new keys the older models, so Nova now asks Google which models your key can use and picks the best one.
+- Android emulator: if its window opens above or beside the screen, Nova moves it back onto your screen (and makes it smaller if it is taller than the screen).
+
 ### 1.2.1
 - The tutor button showed its icon twice. Fixed.
 
