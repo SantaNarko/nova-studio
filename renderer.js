@@ -1707,7 +1707,7 @@ function editorOptions() {
     else renderTree();
   });
   checkTools();
-  if (settings.updateCheck !== false && Date.now() - (settings.lastUpdateCheck || 0) > 20 * 3600 * 1000) setTimeout(() => checkForUpdates(false), 4000);
+  if (settings.updateCheck !== false) setTimeout(() => checkForUpdates(false), 4000); // every start
   refreshGh();
 })();
 

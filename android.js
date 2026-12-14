@@ -11,8 +11,7 @@ const CMDLINE_BUILD = '11076708';
 const WIN = process.platform === 'win32';
 
 // Windows: the emulator sometimes opens its window above or beside the screen (it remembers a place from
-// another monitor or another screen size). This finds the emulator window and puts it back on the screen,
-// smaller if it is taller than the screen.
+// another monitor or another screen size). This finds the emulator window and moves it back onto the screen.
 const FIX_WINDOW_PS = `
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -38,9 +37,8 @@ $fixed = 0
     if ($w -gt 150 -and $hh -gt 150) {
       $off = $r.T -lt $wa.Top -or $r.L -lt $wa.Left -or $r.B -gt $wa.Bottom -or $r.R -gt $wa.Right
       if ($off) {
-        if ($hh -gt $wa.Height - 20) { $k = ($wa.Height - 40) / $hh; $w = [int]($w * $k); $hh = [int]($hh * $k) }
-        $x = [Math]::Max($wa.Left + 20, [Math]::Min($r.L, $wa.Right - $w - 20)); $y = $wa.Top + 20
-        [void][NovaWin]::SetWindowPos($h, [IntPtr]::Zero, $x, $y, $w, $hh, 0x0014); $script:fixed++
+        $x = [Math]::Max($wa.Left + 20, [Math]::Min($r.L, $wa.Right - $w - 20)); $y = [Math]::Max($wa.Top, $wa.Top + [int](($wa.Height - $hh) / 2))
+        [void][NovaWin]::SetWindowPos($h, [IntPtr]::Zero, $x, $y, 0, 0, 0x0015); $script:fixed++
       }
     }
   }
@@ -271,10 +269,14 @@ module.exports = function setupAndroid({ app, ipcMain, net, getWin }) {
     const st = status();
     if (!st.ready) throw new Error('Install the Android emulator first.');
     if ((await devices()).some((d) => d.emulator)) { send('The emulator is already running.\n'); return { ok: true, already: true }; }
-    const args = ['-avd', AVD, '-no-boot-anim', '-netdelay', 'none', '-netspeed', 'full'];
+    const gpuFile = path.join(base(), 'emulator-gpu.txt');
+    let gpu = 'auto'; try { gpu = fs.readFileSync(gpuFile, 'utf8').trim() || 'auto'; } catch {}
+    if (opts.gpu) gpu = opts.gpu;
+    const args = ['-avd', AVD, '-no-boot-anim', '-netdelay', 'none', '-netspeed', 'full', '-gpu', gpu];
     if (opts.system) args.push('-sysdir', opts.system, '-wipe-data'); // a custom Android OS build
     if (opts.cold) args.push('-no-snapshot-load');
-    send('Starting the Android emulator…\n');
+    send('Starting the Android emulator' + (gpu !== 'auto' ? ' (software graphics, the first start can take a few minutes)' : '') + '…\n');
+    const started = Date.now();
     emu = spawn(tools().emulator, args, { env: env(), windowsHide: true, detached: !WIN });
     if (WIN) keepWindowOnScreen();
     let tail = '';
@@ -283,12 +285,25 @@ module.exports = function setupAndroid({ app, ipcMain, net, getWin }) {
       for (const line of s.split(/\r?\n/)) if (/ERROR|WARNING.*(accel|HAXM|WHPX|KVM|hypervisor)|FATAL/i.test(line)) send('  ' + line.trim() + '\n');
     };
     emu.stdout.on('data', onData); emu.stderr.on('data', onData);
-    emu.on('close', (c) => { send('Emulator closed' + (c ? ' (code ' + c + ')' : '') + '.\n'); if (c && /accel|hypervisor|HAXM|WHPX|KVM|AEHD/i.test(tail)) send(accelHelp()); emu = null; });
+    const accelErr = () => /requires hardware acceleration|WHPX is not|HAXM is not|KVM is not|accel.*(not (installed|usable|available))|hypervisor.*(not|disabled)/i.test(tail);
+    emu.on('close', (c) => {
+      send('Emulator closed' + (c ? ' (code ' + c + ')' : '') + '.\n');
+      if (c && accelErr()) send(accelHelp());
+      emu = null;
+    });
     // wait until Android has finished booting
     const t0 = Date.now();
     for (;;) {
-      if (!emu) throw new Error('The emulator stopped while starting.' + (/accel|hypervisor|WHPX|KVM|AEHD/i.test(tail) ? ' ' + accelHelp() : ''));
-      if (Date.now() - t0 > 6 * 60 * 1000) throw new Error('The emulator took too long to start.');
+      if (!emu) {
+        // a crash in the graphics driver (common with some Intel graphics): try once more with software graphics
+        if (!accelErr() && gpu === 'auto' && !opts.retried) {
+          send('The emulator crashed in the graphics driver. Trying again with software graphics…\n');
+          try { fs.writeFileSync(gpuFile, 'swiftshader_indirect'); } catch {}
+          return start({ ...opts, gpu: 'swiftshader_indirect', retried: true });
+        }
+        throw new Error('The emulator stopped while starting.' + (accelErr() ? ' ' + accelHelp() : ''));
+      }
+      if (Date.now() - t0 > 12 * 60 * 1000) throw new Error('The emulator took too long to start.');
       const r = await adb(['-e', 'shell', 'getprop', 'sys.boot_completed'], 10000);
       if (r.out.trim() === '1') break;
       await new Promise((res) => setTimeout(res, 3000));

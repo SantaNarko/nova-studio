@@ -92,6 +92,12 @@ Made by **Vakaris Jonas Jankauskas**.
 
 ## Changes
 
+### 1.2.3
+- Android emulator: if the emulator crashes in the graphics driver (this happens with some Intel graphics), Nova starts it again with software graphics and remembers that for next time.
+- The emulator window is moved back onto the screen without being resized, so the phone screen no longer stays black.
+- The "turn on virtualization" tip only shows when virtualization really is the problem.
+- Nova looks for updates every time it starts.
+
 ### 1.2.2
 - Tutor: works with new Gemini API keys. Google no longer gives new keys the older models, so Nova now asks Google which models your key can use and picks the best one.
 - Android emulator: if its window opens above or beside the screen, Nova moves it back onto your screen (and makes it smaller if it is taller than the screen).
