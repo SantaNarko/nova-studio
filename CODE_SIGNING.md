@@ -1,0 +1,17 @@
+# Code signing policy
+
+Windows downloads of this project are built by GitHub Actions from the public source in this repository ([`.github/workflows/installers.yml`](.github/workflows/installers.yml)). Nothing is built or signed by hand.
+
+When signing is set up, the release files are signed with: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+## Team
+
+| Role | Who |
+|---|---|
+| Author, reviewer and approver | [Vakaris Jonas Jankauskas (@SantaNarko)](https://github.com/SantaNarko) |
+
+Every signing request is approved by hand by the approver. All team members use two-factor authentication on GitHub and SignPath.
+
+## Privacy
+
+Nova Studio sends information to other networked systems only when you ask for it: publishing to GitHub with your account, the code tutor (Google Gemini, with your own key) and downloading build tools. It also checks GitHub for new versions.

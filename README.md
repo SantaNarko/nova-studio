@@ -144,6 +144,11 @@ Made by **Vakaris Jonas Jankauskas**.
 - Game template: score is no longer hidden under the phone notch.
 - Git: clear message when there is nothing new to save.
 
+
+## Windows installer
+
+The Windows installer is made with [Nova Setup](https://github.com/SantaNarko/nova-setup). It needs no administrator rights, replaces an older Nova Studio installation, and adds Nova Studio to **Settings → Apps** with an uninstaller. If Windows SmartScreen warns you, choose **More info → Run anyway**. See the [code signing policy](CODE_SIGNING.md).
+
 ## License
 
 MIT - see [LICENSE](LICENSE), which also lists the open-source software Nova Studio is built on.

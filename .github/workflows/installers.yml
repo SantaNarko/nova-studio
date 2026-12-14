@@ -13,7 +13,7 @@ permissions:
 
 env:
   ELECTRON: '33.4.11'
-  IGNORE: '^/(out|outx|dist|packaging|installer\.nsi|assets/rcedit-x64\.exe|assets/icon\.icns|README\.md|\.gitignore|LICENSE|\.github)'
+  IGNORE: '^/(out|outx|dist|packaging|assets/rcedit-x64\.exe|assets/icon\.icns|README\.md|\.gitignore|LICENSE|\.github)'
 
 jobs:
   windows:
@@ -31,15 +31,31 @@ jobs:
             --icon=assets/icon.ico --ignore="$IGNORE" --app-version=$V --win32metadata.CompanyName="Vakaris Jonas Jankauskas" --win32metadata.ProductName="Nova Studio"
           mkdir -p out dist
           rm -rf out/NovaStudio && mv "outw/Nova Studio-win32-x64" out/NovaStudio
-      - name: Make the installer (NSIS)
-        shell: pwsh
-        run: |
-          $nsis = "C:\Program Files (x86)\NSIS\makensis.exe"
-          if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress | Out-Null }
-          if (-not (Test-Path $nsis)) { $nsis = (Get-Command makensis -ErrorAction Stop).Source }
-          & $nsis /V2 "/DVERSION=$env:V" installer.nsi
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          Get-ChildItem dist
+      - name: Make the installer (Nova Setup)
+        uses: SantaNarko/nova-setup@main
+        with:
+          name: Nova Studio
+          version: ${{ env.V }}
+          dir: out/NovaStudio
+          exe: Nova Studio.exe
+          out: dist/Nova Studio Setup ${{ env.V }}.exe
+          icon: assets/icon.png
+          id: com.vakaris.novastudio
+          accent: "#7c5cff"
+          accent2: "#28c8ff"
+          description: "Build apps for iPhone, Android, Windows, Linux, Mac and the web."
+          description-lt: "Kurk programas iPhone, Android, Windows, Linux, Mac ir internetui."
+          url: https://github.com/${{ github.repository }}
+          data: "%APPDATA%\\Nova Studio"
+      - name: Sign the Windows files (when SignPath is set up)
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: SantaNarko/nova-setup/sign@main
+        with:
+          files: dist/*.exe
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
       - name: Check that it opens
         shell: pwsh
         run: |
