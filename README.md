@@ -4,7 +4,7 @@
 
 Nova Studio is a glassy, friendly app studio. Write code or build screens by dragging blocks, see the result live on a phone preview, and turn it into a real app with one click.
 
-**[⬇ Download Nova Studio](https://github.com/SantaNarko/nova-studio/releases/latest)** for Windows, Mac or Linux
+**[⬇ Download Nova Studio](https://github.com/Vakajank-cy/nova-studio/releases/latest)** for Windows, Mac or Linux
 
 ## Features
 
@@ -28,7 +28,7 @@ Nova Studio is a glassy, friendly app studio. Write code or build screens by dra
 
 ## Install
 
-Get the file for your computer from [Releases](https://github.com/SantaNarko/nova-studio/releases/latest).
+Get the file for your computer from [Releases](https://github.com/Vakajank-cy/nova-studio/releases/latest).
 
 | Computer | File |
 |---|---|
@@ -147,7 +147,7 @@ Made by **Vakaris Jonas Jankauskas**.
 
 ## Windows installer
 
-The Windows installer is made with [Nova Setup](https://github.com/SantaNarko/nova-setup). It needs no administrator rights, replaces an older Nova Studio installation, and adds Nova Studio to **Settings → Apps** with an uninstaller. If Windows SmartScreen warns you, choose **More info → Run anyway**. See the [code signing policy](CODE_SIGNING.md).
+The Windows installer is made with [Nova Setup](https://github.com/Vakajank-cy/nova-setup). It needs no administrator rights, replaces an older Nova Studio installation, and adds Nova Studio to **Settings → Apps** with an uninstaller. If Windows SmartScreen warns you, choose **More info → Run anyway**. See the [code signing policy](CODE_SIGNING.md).
 
 ## License
 

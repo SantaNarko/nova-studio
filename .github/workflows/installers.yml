@@ -32,7 +32,7 @@ jobs:
           mkdir -p out dist
           rm -rf out/NovaStudio && mv "outw/Nova Studio-win32-x64" out/NovaStudio
       - name: Make the installer (Nova Setup)
-        uses: SantaNarko/nova-setup@main
+        uses: Vakajank-cy/nova-setup@main
         with:
           name: Nova Studio
           version: ${{ env.V }}
@@ -49,7 +49,7 @@ jobs:
           data: "%APPDATA%\\Nova Studio"
       - name: Sign the Windows files (when SignPath is set up)
         if: vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: SantaNarko/nova-setup/sign@main
+        uses: Vakajank-cy/nova-setup/sign@main
         with:
           files: dist/*.exe
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
